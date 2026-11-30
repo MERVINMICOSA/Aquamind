@@ -89,7 +89,7 @@ describe('ESP32 telemetry dashboard panel', () => {
         raw_readings: { ph: { status: 'read_error' as const, error_code: 'failed_adc' } } },
     }])
     render(<Esp32TelemetryPanel systemId="system-1" />)
-    expect(await screen.findByText('Sensor read unavailable')).toBeInTheDocument()
+    expect(await screen.findByText('Sensor read: read error')).toBeInTheDocument()
     expect(screen.queryByText('7.82')).not.toBeInTheDocument()
   })
 
