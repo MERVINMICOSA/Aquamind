@@ -7,6 +7,7 @@ import type { Esp32RawReadings, Esp32RawSensorReading, Esp32SensorPacket, Esp32T
 import './Esp32TelemetryPanel.css'
 import { Esp32TelemetryWarnings } from './Esp32TelemetryWarnings'
 import { isFreshEsp32Packet, readingAlertForPacket, thresholdAlertForValue } from './esp32WarningRules'
+import { waterQualityStatus } from '../../utils/esp32Calibration'
 import type { Esp32MeasurementField } from './esp32WarningRules'
 
 interface Props {
@@ -67,16 +68,14 @@ function signalHealth(
 }
 
 function fields(packet: Esp32SensorPacket): { field: Esp32MeasurementField; label: string; value: string; calibrationLabel?: string }[] {
-  const phUsable = packet.ph_calibrated &&
-    (!packet.raw_readings?.ph || packet.raw_readings.ph.status === 'ok')
-  const tdsUsable = packet.tds_calibrated &&
-    (!packet.raw_readings?.tds || packet.raw_readings.tds.status === 'ok')
+  const ph = waterQualityStatus(packet, 'ph')
+  const tds = waterQualityStatus(packet, 'tds_ppm')
   return [
     { field: 'water_temp_c', label: 'Water temperature', value: numeric(packet.water_temp_c, ' °C') },
-    { field: 'ph', label: 'pH', value: phUsable ? numeric(packet.ph) : packet.ph_calibrated ? 'Sensor read unavailable' : 'Not calibrated',
-      calibrationLabel: phUsable && packet.ph !== null ? 'Calibrated (ESP32)' : undefined },
-    { field: 'tds_ppm', label: 'TDS', value: tdsUsable ? numeric(packet.tds_ppm, ' ppm', 0) : packet.tds_calibrated ? 'Sensor read unavailable' : 'Not calibrated',
-      calibrationLabel: tdsUsable && packet.tds_ppm !== null ? 'Calibrated (ESP32)' : undefined },
+    { field: 'ph', label: 'pH', value: ph.value === null ? ph.readingStatus : numeric(ph.value),
+      calibrationLabel: ph.calibrationStatus },
+    { field: 'tds_ppm', label: 'TDS', value: tds.value === null ? tds.readingStatus : numeric(tds.value, ' ppm', 0),
+      calibrationLabel: tds.calibrationStatus },
     { field: 'water_level_pct', label: 'Water level', value: numeric(packet.water_level_pct, '%') },
     { field: 'air_temp_c', label: 'Air temperature', value: numeric(packet.air_temp_c, ' °C') },
     { field: 'humidity_pct', label: 'Air humidity', value: numeric(packet.humidity_pct, '%') },
@@ -99,6 +98,7 @@ function rawStatus(reading: Esp32RawSensorReading | null | undefined): string {
   switch (reading.status) {
     case 'ok': return 'Reading OK'
     case 'not_configured': return 'Not configured'
+    case 'not_sampled': return 'Not yet measured'
     case 'disconnected': return 'Disconnected'
     case 'timeout': return 'Timeout'
     case 'read_error': return 'Read failure'
@@ -125,6 +125,7 @@ type SimpleReading = {
   origin: 'hardware' | 'simulator'
   activeWindowMs: number
   rawFaultAt?: string
+  unavailable?: boolean
   calibrationLabel?: string
   numericValue?: number
   field?: Esp32MeasurementField
@@ -170,6 +171,17 @@ function simplePacketMetrics(packet: Esp32SensorPacket, receivedAt: string): Sim
 
   return candidates.flatMap(({ field, label, value, unit, rawKey }) => {
     const raw = packet.raw_readings?.[rawKey]
+    if (field === 'ph' || field === 'tds_ppm') {
+      const status = waterQualityStatus(packet, field)
+      if (status.value === null) {
+        return [{
+          label, field, value: status.readingStatus, unavailable: true,
+          calibrationLabel: status.calibrationStatus,
+          recordedAt: receivedAt, origin: 'hardware' as const,
+          activeWindowMs: 45_000,
+        }]
+      }
+    }
     if (value === null || !Number.isFinite(value) || (raw && raw.status !== 'ok')) return []
     return [{
       label,
@@ -260,7 +272,8 @@ function composeSimpleReadings(
   return [...byLabel.values()].sort((left, right) => left.label.localeCompare(right.label))
 }
 
-function simpleReadingState(reading: SimpleReading, nowMs: number): 'Active' | 'Last saved' | 'Simulated' {
+function simpleReadingState(reading: SimpleReading, nowMs: number): 'Active' | 'Last saved' | 'Simulated' | 'No reading' {
+  if (reading.unavailable) return 'No reading'
   if (reading.origin === 'simulator') return 'Simulated'
   const ageMs = nowMs - Date.parse(reading.recordedAt)
   const faultIsNewer = reading.rawFaultAt && Date.parse(reading.rawFaultAt) >= Date.parse(reading.recordedAt)
@@ -427,9 +440,10 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
         )}
         <p className="data-note">
           Active means a recent usable measurement, not proof of probe accuracy.
-          pH and TDS marked "Calibrated (ESP32)" use the device's saved calibration;
-          separate AquaMind verification may be recorded under Sensor calibration.
-          Uncalibrated estimates are not displayed as readings.
+          "Calibrated (ESP32)" describes a usable device-calibrated reading.
+          When readings are unavailable, calibration configuration is shown
+          separately if the firmware reports it. Formal independent verification
+          requires a documented calibration record.
         </p>
       </section>
     )
@@ -469,6 +483,8 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
           <p className="esp32-telemetry__meta">
             Device: <strong>{packet.device_id}</strong> · Sequence {packet.sequence}
             {' · '}Uptime {packet.uptime_ms} ms · Received {timestamp(latest.received_at)}
+            {packet.measurement_age_ms != null &&
+              <> · Last completed physical sensor cycle {Math.round(packet.measurement_age_ms / 1000)}s before packet</>}
           </p>
 
           <div className="esp32-telemetry__grid">
@@ -510,8 +526,8 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
           <div className="esp32-telemetry__diagnostics">
             <h3>Raw USB readings and sensor status</h3>
             <p>
-              Status is reported by ESP32 firmware, never inferred from a null measurement.
-              Uncalibrated pH/TDS values can be null even when their raw sensors work.
+              The ESP32 reports read status separately from calibration configuration.
+              Missing diagnostics in old packets are not evidence of lost calibration.
             </p>
             {packet.raw_readings ? (
               <div className="esp32-telemetry__history">
@@ -553,8 +569,8 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
                     <td>{item.packet.device_id}</td>
                     <td>{item.packet.sequence}</td>
                     <td>{numeric(item.packet.water_temp_c, '', 2)}</td>
-                    <td>{item.packet.ph_calibrated ? 'Calibrated (ESP32)' : 'Not calibrated'}</td>
-                    <td>{item.packet.tds_calibrated ? 'Calibrated (ESP32)' : 'Not calibrated'}</td>
+                    <td>{waterQualityStatus(item.packet, 'ph').detail}</td>
+                    <td>{waterQualityStatus(item.packet, 'tds_ppm').detail}</td>
                     <td>{rawValue(item.packet.raw_readings?.ph)}</td>
                     <td>{rawValue(item.packet.raw_readings?.tds)}</td>
                     <td>{rawStatus(item.packet.raw_readings?.ultrasonic)}</td>
