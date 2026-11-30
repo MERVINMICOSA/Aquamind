@@ -59,9 +59,8 @@ export function Esp32TelemetryWarnings({ latest, nowMs, demo = false }: Props) {
         </ul>
       )}
       <p className="esp32-warning-panel__footnote">
-        Thresholds are advisory only. Missing readings are not assumed safe.
-        Calibrated pH/TDS values are identified by the ESP32 firmware flags;
-        separate AquaMind verification records are managed under Sensor calibration.
+        Thresholds are advisory only. Missing readings are not assumed safe;
+        ESP32-reported pH and TDS calibration is not independently verified.
       </p>
     </section>
   )
