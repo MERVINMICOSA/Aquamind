@@ -23,7 +23,7 @@ describe('ESP32 history CSV export', () => {
     expect(csv).toContain('"Water temperature (C)"')
     expect(csv).toContain('"TDS (ppm, device reported) status"')
     expect(csv).toContain('"2026-11-22T10:00:00Z"')
-    expect(csv).toContain('"Reading unavailable · Calibration configuration not reported"')
+    expect(csv).toContain('"Not calibrated"')
     expect(csv).toContain('"Sensor read: read error"')
     expect(csv).not.toContain('1249')
     expect(csv).not.toContain('17.4')
@@ -37,15 +37,6 @@ describe('ESP32 history CSV export', () => {
     expect(csv).toContain('7.82,"Calibrated (ESP32)"')
     expect(csv).toContain('210,"Calibrated (ESP32)"')
     expect(csv).not.toContain('calibration not independently verified')
-  })
-  it('exports missing TDS readings as unavailable with configured calibration intact', () => {
-    const updated = { ...item, packet: {
-      ...item.packet, tds_calibration_configured: true,
-      raw_readings: { tds: { status: 'read_error' as const, error_code: 'tds_not_stable' } },
-    } }
-    const csv = buildEsp32HistoryCsv([updated], 'tds_ppm')
-    expect(csv).toContain('Sensor read: read error · Calibration configured (ESP32)')
-    expect(csv).not.toContain('Not calibrated')
   })
   it('exports only the chosen measurement for an individual sensor filter', () => {
     const csv = buildEsp32HistoryCsv([item], 'humidity_pct')

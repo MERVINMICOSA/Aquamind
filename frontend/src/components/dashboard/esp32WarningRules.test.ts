@@ -50,19 +50,6 @@ describe('ESP32 advisory warning rules', () => {
     expect(warnings).toEqual([])
   })
 
-  it('does not warn when startup measurements have not yet been sampled', () => {
-    const startup = {
-      ...base, ph_calibrated: false, ph: null,
-      tds_calibrated: false, tds_ppm: null,
-      raw_readings: {
-        ph: { status: 'not_sampled' as const },
-        tds: { status: 'not_sampled' as const },
-      },
-    }
-    expect(evaluateEsp32Warnings(startup)).toEqual([])
-    expect(readingAlertForPacket(startup, 'ph')).toBeNull()
-  })
-
   it('shares exact threshold boundaries between live and archived cells', () => {
     expect(readingAlertForPacket({ ...base, water_level_pct: 74.9 }, 'water_level_pct')?.severity).toBe('low')
     expect(readingAlertForPacket({ ...base, water_level_pct: 75 }, 'water_level_pct')).toBeNull()

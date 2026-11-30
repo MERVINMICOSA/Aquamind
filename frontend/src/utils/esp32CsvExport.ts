@@ -1,7 +1,6 @@
 import type { Esp32Telemetry, Esp32RawReadings } from '../types/esp32Telemetry'
 import type { Esp32HistoryField } from '../services/esp32TelemetryService'
 import { historyTime, philippineIso } from './esp32HistoryTime'
-import { waterQualityStatus } from './esp32Calibration'
 
 type Field = Exclude<Esp32HistoryField, 'all'>
 
@@ -25,17 +24,17 @@ function safeCell(value: string | number | null | undefined): string {
 }
 
 function measurement(item: Esp32Telemetry, field: typeof FIELDS[number]): [number | null, string] {
-  if (field.key === 'ph' || field.key === 'tds_ppm') {
-    const status = waterQualityStatus(item.packet, field.key)
-    return [status.value, status.detail]
-  }
   const raw = item.packet.raw_readings?.[field.rawKey]
   if (raw && raw.status !== 'ok') {
     return [null, `Sensor read: ${raw.status.replaceAll('_', ' ')}`]
   }
+  if (field.key === 'ph' && !item.packet.ph_calibrated) return [null, 'Not calibrated']
+  if (field.key === 'tds_ppm' && !item.packet.tds_calibrated) return [null, 'Not calibrated']
   const value = item.packet[field.key]
   if (value === null || !Number.isFinite(value)) return [null, 'No reading']
-  return [value, 'Recorded']
+  return [value, field.key === 'ph' || field.key === 'tds_ppm'
+    ? 'Calibrated (ESP32)'
+    : 'Recorded']
 }
 
 /** One CSV row per archived packet, never fabricated for missing measurements. */

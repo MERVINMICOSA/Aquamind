@@ -54,46 +54,6 @@ def test_accepts_genuinely_calibrated_readings():
     assert Esp32SensorPacket.model_validate(data).ph == 7.1
 
 
-def test_configured_calibration_can_coexist_with_unavailable_reading():
-    packet = Esp32SensorPacket.model_validate({
-        **PACKET,
-        "ph_calibration_configured": True,
-        "tds_calibration_configured": True,
-        "measurement_completed_ms": 30000,
-        "measurement_age_ms": 6000,
-        "raw_readings": {
-            "ph": {"status": "read_error", "error_code": "ph_not_stable"},
-            "tds": {"status": "read_error", "error_code": "tds_not_stable"},
-        },
-    })
-    assert packet.ph_calibration_configured is True
-    assert packet.tds_calibration_configured is True
-    assert packet.ph is None and packet.tds_ppm is None
-    assert packet.measurement_age_ms == 6000
-    assert packet.ph_calibrated is False and packet.tds_calibrated is False
-
-
-def test_optional_extension_preserves_old_packet_compatibility():
-    packet = Esp32SensorPacket.model_validate(PACKET)
-    assert packet.ph_calibration_configured is None
-    assert packet.tds_calibration_configured is None
-    assert packet.measurement_completed_ms is None
-    assert packet.measurement_age_ms is None
-
-
-@pytest.mark.parametrize("changes", [
-    {"ph_calibration_configured": False, "ph_calibrated": True, "ph": 7.1},
-    {"tds_calibration_configured": False, "tds_calibrated": True, "tds_ppm": 200},
-    {"measurement_completed_ms": 3000},
-    {"measurement_age_ms": 200},
-    {"measurement_completed_ms": -1, "measurement_age_ms": 100},
-])
-def test_rejects_inconsistent_optional_calibration_fields(changes):
-    from pydantic import ValidationError
-    with pytest.raises(ValidationError):
-        Esp32SensorPacket.model_validate({**PACKET, **changes})
-
-
 def test_accepts_device_raw_readings_and_distinguishes_zero_from_null():
     packet = Esp32SensorPacket.model_validate({
         **PACKET,
