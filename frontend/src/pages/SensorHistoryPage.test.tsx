@@ -213,7 +213,7 @@ describe('simplified ESP32 history', () => {
     expect(phCell).toHaveAttribute('title', 'Calibrated (ESP32)')
     expect(tdsCell).toHaveAttribute('title', 'Calibrated (ESP32)')
     expect(screen.getByRole('note')).toHaveTextContent('saved calibration')
-    expect(screen.getByRole('columnheader', { name: 'pH (device reported)' })
+    expect(screen.getByRole('columnheader', { name: 'pH (device reported)' }))
       .toBeInTheDocument()
   })
 
