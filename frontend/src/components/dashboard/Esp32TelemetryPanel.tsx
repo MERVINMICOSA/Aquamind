@@ -66,17 +66,11 @@ function signalHealth(
   }
 }
 
-function fields(packet: Esp32SensorPacket): { field: Esp32MeasurementField; label: string; value: string; calibrationLabel?: string }[] {
-  const phUsable = packet.ph_calibrated &&
-    (!packet.raw_readings?.ph || packet.raw_readings.ph.status === 'ok')
-  const tdsUsable = packet.tds_calibrated &&
-    (!packet.raw_readings?.tds || packet.raw_readings.tds.status === 'ok')
+function fields(packet: Esp32SensorPacket): { field: Esp32MeasurementField; label: string; value: string }[] {
   return [
     { field: 'water_temp_c', label: 'Water temperature', value: numeric(packet.water_temp_c, ' °C') },
-    { field: 'ph', label: 'pH', value: phUsable ? numeric(packet.ph) : packet.ph_calibrated ? 'Sensor read unavailable' : 'Not calibrated',
-      calibrationLabel: phUsable && packet.ph !== null ? 'Calibrated (ESP32)' : undefined },
-    { field: 'tds_ppm', label: 'TDS', value: tdsUsable ? numeric(packet.tds_ppm, ' ppm', 0) : packet.tds_calibrated ? 'Sensor read unavailable' : 'Not calibrated',
-      calibrationLabel: tdsUsable && packet.tds_ppm !== null ? 'Calibrated (ESP32)' : undefined },
+    { field: 'ph', label: 'pH', value: packet.ph_calibrated ? numeric(packet.ph) : 'Not calibrated' },
+    { field: 'tds_ppm', label: 'TDS', value: packet.tds_calibrated ? numeric(packet.tds_ppm, ' ppm', 0) : 'Not calibrated' },
     { field: 'water_level_pct', label: 'Water level', value: numeric(packet.water_level_pct, '%') },
     { field: 'air_temp_c', label: 'Air temperature', value: numeric(packet.air_temp_c, ' °C') },
     { field: 'humidity_pct', label: 'Air humidity', value: numeric(packet.humidity_pct, '%') },
@@ -125,7 +119,6 @@ type SimpleReading = {
   origin: 'hardware' | 'simulator'
   activeWindowMs: number
   rawFaultAt?: string
-  calibrationLabel?: string
   numericValue?: number
   field?: Esp32MeasurementField
 }
@@ -162,10 +155,6 @@ function simplePacketMetrics(packet: Esp32SensorPacket, receivedAt: string): Sim
     { field: 'distance_cm', label: 'Ultrasonic distance', value: packet.distance_cm, unit: 'cm', rawKey: 'ultrasonic' },
     { field: 'air_temp_c', label: 'Air temperature', value: packet.air_temp_c, unit: '°C', rawKey: 'air_temperature' },
     { field: 'humidity_pct', label: 'Air humidity', value: packet.humidity_pct, unit: '%', rawKey: 'humidity' },
-    // Device-calibrated pH/TDS can be displayed without separately verifying
-    // a registered sensor; they are not promoted to server-verified history.
-    { field: 'ph', label: 'pH', value: packet.ph_calibrated ? packet.ph : null, unit: 'pH', rawKey: 'ph' },
-    { field: 'tds_ppm', label: 'TDS', value: packet.tds_calibrated ? packet.tds_ppm : null, unit: 'ppm', rawKey: 'tds' },
   ] as const
 
   return candidates.flatMap(({ field, label, value, unit, rawKey }) => {
@@ -175,8 +164,7 @@ function simplePacketMetrics(packet: Esp32SensorPacket, receivedAt: string): Sim
       label,
       field,
       numericValue: value,
-      value: `${value.toFixed(unit === 'ppm' ? 0 : unit === '%' ? 1 : 2)} ${unit}`,
-      calibrationLabel: field === 'ph' || field === 'tds_ppm' ? 'Calibrated (ESP32)' : undefined,
+      value: `${value.toFixed(unit === '%' ? 1 : 2)} ${unit}`,
       recordedAt: receivedAt,
       origin: 'hardware' as const,
       activeWindowMs: 45_000,
@@ -407,7 +395,6 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
                   title={alert?.message}>
                   <span>{reading.label}</span>
                   <strong>{reading.value}</strong>
-                  {reading.calibrationLabel && <small>{reading.calibrationLabel}</small>}
                   {alert && <span className="esp32-telemetry__alert-label">
                     {alert.severity === 'low' ? 'Low reading' : 'High reading'} — {alert.message}
                   </span>}
@@ -427,9 +414,7 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
         )}
         <p className="data-note">
           Active means a recent usable measurement, not proof of probe accuracy.
-          pH and TDS marked "Calibrated (ESP32)" use the device's saved calibration;
-          separate AquaMind verification may be recorded under Sensor calibration.
-          Uncalibrated estimates are not displayed as readings.
+          Unverified pH and TDS estimates are not displayed as calibrated values.
         </p>
       </section>
     )
@@ -472,7 +457,7 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
           </p>
 
           <div className="esp32-telemetry__grid">
-            {fields(packet).map(({ field, label, value, calibrationLabel }) => {
+            {fields(packet).map(({ field, label, value }) => {
               const alert = demoPackets === undefined && isFreshEsp32Packet(latest.received_at, nowMs)
                 ? readingAlertForPacket(packet, field)
                 : null
@@ -481,7 +466,6 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
                   data-alert={alert?.severity} title={alert?.message}>
                   <span>{label}</span>
                   <strong>{value}</strong>
-                  {calibrationLabel && <small>{calibrationLabel}</small>}
                   {alert && <span className="esp32-telemetry__alert-label">
                     {alert.severity === 'fault' ? 'Sensor fault'
                       : alert.severity === 'low' ? 'Low reading' : 'High reading'} — {alert.message}
@@ -553,8 +537,8 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
                     <td>{item.packet.device_id}</td>
                     <td>{item.packet.sequence}</td>
                     <td>{numeric(item.packet.water_temp_c, '', 2)}</td>
-                    <td>{item.packet.ph_calibrated ? 'Calibrated (ESP32)' : 'Not calibrated'}</td>
-                    <td>{item.packet.tds_calibrated ? 'Calibrated (ESP32)' : 'Not calibrated'}</td>
+                    <td>{item.packet.ph_calibrated ? 'Calibrated' : 'Unverified'}</td>
+                    <td>{item.packet.tds_calibrated ? 'Calibrated' : 'Unverified'}</td>
                     <td>{rawValue(item.packet.raw_readings?.ph)}</td>
                     <td>{rawValue(item.packet.raw_readings?.tds)}</td>
                     <td>{rawStatus(item.packet.raw_readings?.ultrasonic)}</td>

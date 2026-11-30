@@ -33,7 +33,7 @@ function measurement(item: Esp32Telemetry, field: typeof FIELDS[number]): [numbe
   const value = item.packet[field.key]
   if (value === null || !Number.isFinite(value)) return [null, 'No reading']
   return [value, field.key === 'ph' || field.key === 'tds_ppm'
-    ? 'Calibrated (ESP32)'
+    ? 'Device reported; calibration not independently verified'
     : 'Recorded']
 }
 
