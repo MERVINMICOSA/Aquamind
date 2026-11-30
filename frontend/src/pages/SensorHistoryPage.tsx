@@ -74,11 +74,13 @@ function packetMeasurement(
     return { value: null, detail: 'No reading' }
   }
 
-  // Firmware flags alone do not prove independently verified calibration.
+  // Calibrated readings have already been converted by the ESP32 firmware.
+  // This describes the source of calibration; independent server verification
+  // (if any) belongs to separate registered sensor calibration records.
   if (field === 'ph' || field === 'tds_ppm') {
-    const claimed = field === 'ph' ? item.packet.ph_calibrated : item.packet.tds_calibrated
-    if (!claimed) return { value: null, detail: 'Not calibrated' }
-    return { value, detail: 'Device reported — not independently verified' }
+    const calibrated = field === 'ph' ? item.packet.ph_calibrated : item.packet.tds_calibrated
+    if (!calibrated) return { value: null, detail: 'Not calibrated' }
+    return { value, detail: 'Calibrated (ESP32)' }
   }
   return { value, detail: 'Archived ESP32 reading' }
 }
@@ -326,8 +328,10 @@ export function SensorHistoryPage() {
 
           {(applied.field === 'all' || selectedField?.diagnostic) && (
             <p className="sensor-history-warning" role="note">
-              Archived pH/TDS values are device-reported and not independently
-              verified by AquaMind. Unverified estimates are not displayed as calibrated values.
+              pH and TDS values marked calibrated are calculated using the ESP32's
+              saved calibration. The label "Calibrated (ESP32)" reflects the
+              firmware status; separate AquaMind verification records are managed
+              under Sensor calibration. Uncalibrated estimates remain excluded.
             </p>
           )}
 
