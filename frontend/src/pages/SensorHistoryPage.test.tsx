@@ -113,6 +113,41 @@ describe('simplified ESP32 history', () => {
     expect(screen.getByText('7.90 pH').closest('td')).toHaveAttribute('data-alert', 'high')
   })
 
+  it('shows CSV import provenance separately from manual sensor corrections', async () => {
+    vi.mocked(searchEsp32Telemetry).mockResolvedValue({
+      items: [{
+        ...ITEM,
+        correction_log: [
+          {
+            type: 'csv_import' as const,
+            source_file: 'water_monitoring_postgres(1).csv',
+            sensor_statuses: {
+              ph_status: 'Device reported; calibration not independently verified',
+            },
+            raw_measurements_unavailable: true,
+          },
+          {
+            field: 'water_temp_c' as const,
+            value: 27.8,
+            reason: 'Reference measurement reviewed',
+            original_value: 27.56,
+            corrected_at: '2026-11-13T08:00:00Z',
+            editor_id: '00000000-0000-4000-8000-000000000001',
+          },
+        ],
+      }], total: 1, limit: 25, offset: 0,
+    })
+    mount()
+    expect(await screen.findByText('27.56 °C')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Record history' })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('2 record history entries'))
+    expect(screen.getByText('Imported from CSV')).toBeInTheDocument()
+    expect(screen.getByText(/Source file: water_monitoring_postgres/)).toBeInTheDocument()
+    expect(screen.getByText(/Original raw measurements unavailable/)).toBeInTheDocument()
+    expect(screen.getByText(/Reference measurement reviewed/)).toBeInTheDocument()
+    expect(screen.getByText(/manual correction, not a device reading/)).toBeInTheDocument()
+  })
+
   it('uses the active system automatically even when it is not first', async () => {
     vi.mocked(listSystems).mockResolvedValue([
       { ...SYSTEM, id: 'old-system', name: 'Inactive', is_active: false },
