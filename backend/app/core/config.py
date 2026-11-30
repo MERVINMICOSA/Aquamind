@@ -73,6 +73,14 @@ def _env_bool(
 
 
 class Settings:
+    # Opt-in reduced-schema deployment. The default full profile keeps all
+    # legacy APIs available for existing installations and regression tests.
+    # When enabled, monitoring runs against the 13-table aquamind_clean schema
+    # without retired feeding, refill, automation or actuator-control routes.
+    AQUAMIND_MONITORING_ONLY: bool = _env_bool(
+        "AQUAMIND_MONITORING_ONLY", default=False
+    )
+
     # Optional local USB serial telemetry reader. No network token required.
     ESP32_SERIAL_ENABLED: bool = _env_bool("ESP32_SERIAL_ENABLED", default=False)
     ESP32_SERIAL_PORT: str = os.getenv("ESP32_SERIAL_PORT", "")
