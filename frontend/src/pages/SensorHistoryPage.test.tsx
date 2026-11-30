@@ -201,34 +201,16 @@ describe('simplified ESP32 history', () => {
     })
   })
 
-  it('recognizes pH and TDS calibrated by the ESP32 in the combined table', async () => {
+  it('marks device-reported pH as unverified in the combined table', async () => {
     vi.mocked(searchEsp32Telemetry).mockResolvedValue({
-      items: [{ ...ITEM, packet: { ...ITEM.packet, ph_calibrated: true, ph: 7.1,
-        tds_calibrated: true, tds_ppm: 210 } }],
+      items: [{ ...ITEM, packet: { ...ITEM.packet, ph_calibrated: true, ph: 7.1 } }],
       total: 1, limit: 25, offset: 0,
     })
     mount()
-    const phCell = (await screen.findByText('7.10 pH')).closest('td')
-    const tdsCell = screen.getByText('210 ppm').closest('td')
-    expect(phCell).toHaveAttribute('title', 'Calibrated (ESP32)')
-    expect(tdsCell).toHaveAttribute('title', 'Calibrated (ESP32)')
-    expect(screen.getByRole('note')).toHaveTextContent('saved calibration')
+    expect(await screen.findByText('7.10 pH')).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('not independently')
     expect(screen.getByRole('columnheader', { name: 'pH (device reported)' }))
       .toBeInTheDocument()
-  })
-
-  it('shows calibration status for a selected ESP32 TDS sensor', async () => {
-    vi.mocked(searchEsp32Telemetry).mockResolvedValue({
-      items: [{ ...ITEM, packet: { ...ITEM.packet, tds_calibrated: true, tds_ppm: 225 } }],
-      total: 1, limit: 25, offset: 0,
-    })
-    mount()
-    await screen.findByText('225 ppm')
-    const user = userEvent.setup()
-    await user.selectOptions(screen.getByLabelText('Sensor'), 'tds_ppm')
-    await user.click(screen.getByRole('button', { name: 'Search readings' }))
-    expect(await screen.findByText('225 ppm')).toBeInTheDocument()
-    expect(screen.getByRole('cell', { name: 'Calibrated (ESP32)' })).toBeInTheDocument()
   })
 
   it('colors only out-of-range value cells red in All data history', async () => {
