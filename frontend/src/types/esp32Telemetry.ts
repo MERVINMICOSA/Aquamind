@@ -74,7 +74,6 @@ export interface Esp32CsvImportProvenance {
   source_file: string
   sensor_statuses: Record<string, string>
   raw_measurements_unavailable?: boolean | null
-  [key: string]: unknown
 }
 
 export type Esp32HistoryLogEntry = Esp32Correction | Esp32CsvImportProvenance
