@@ -68,11 +68,22 @@ export interface Esp32Correction {
   editor_id: string
 }
 
+/** Origin metadata stored beside corrections in legacy archive JSON. */
+export interface Esp32CsvImportProvenance {
+  type: 'csv_import'
+  source_file: string
+  sensor_statuses: Record<string, string>
+  raw_measurements_unavailable?: boolean | null
+  [key: string]: unknown
+}
+
+export type Esp32HistoryLogEntry = Esp32Correction | Esp32CsvImportProvenance
+
 export interface Esp32Telemetry {
   id: string
   system_id: string
   received_at: string
   validation_at?: string | null
-  correction_log?: Esp32Correction[] | null
+  correction_log?: Esp32HistoryLogEntry[] | null
   packet: Esp32SensorPacket
 }
