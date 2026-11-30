@@ -113,6 +113,21 @@ describe('simplified ESP32 history', () => {
     expect(screen.getByText('7.90 pH').closest('td')).toHaveAttribute('data-alert', 'high')
   })
 
+  it('displays restored CSV readings without interpreting metadata as manual corrections', async () => {
+    vi.mocked(searchEsp32Telemetry).mockResolvedValue({
+      items: [{ ...ITEM, correction_log: [{
+        type: 'csv_import', source_file: 'water_monitoring_postgres(1).csv',
+        sensor_statuses: { water_temperature_status: 'Recorded' },
+        raw_measurements_unavailable: true,
+      }] }],
+      total: 1, limit: 25, offset: 0,
+    })
+    mount()
+    expect(await screen.findByText('27.56 °C')).toBeInTheDocument()
+    expect(screen.getByText(/This page includes restored CSV history/)).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Correction history' })).not.toBeInTheDocument()
+  })
+
   it('uses the active system automatically even when it is not first', async () => {
     vi.mocked(listSystems).mockResolvedValue([
       { ...SYSTEM, id: 'old-system', name: 'Inactive', is_active: false },

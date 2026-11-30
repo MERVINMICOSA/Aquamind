@@ -68,11 +68,28 @@ export interface Esp32Correction {
   editor_id: string
 }
 
+export interface Esp32CsvImportEntry {
+  type: 'csv_import'
+  source_file: string
+  sensor_statuses: Record<string, string | null>
+  raw_measurements_unavailable: boolean
+}
+
+export type Esp32HistoryMetadata = Esp32Correction | Esp32CsvImportEntry
+
+export function isManualCorrection(entry: Esp32HistoryMetadata): entry is Esp32Correction {
+  return 'field' in entry
+}
+
+export function isCsvImportEntry(entry: Esp32HistoryMetadata): entry is Esp32CsvImportEntry {
+  return 'type' in entry && entry.type === 'csv_import'
+}
+
 export interface Esp32Telemetry {
   id: string
   system_id: string
   received_at: string
   validation_at?: string | null
-  correction_log?: Esp32Correction[] | null
+  correction_log?: Esp32HistoryMetadata[] | null
   packet: Esp32SensorPacket
 }

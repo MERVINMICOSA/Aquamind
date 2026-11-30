@@ -244,3 +244,29 @@ async def test_history_is_read_only_and_preserves_existing_corrections(client, t
     assert item["packet"]["water_temp_c"] == 25.0
     assert len(item["correction_log"]) == 1
     assert item["correction_log"][0]["value"] == 25.3
+
+
+async def test_csv_import_metadata_does_not_break_history_response(client, test_session):
+    system_id, _ = await populate_history(test_session)
+    row = (await test_session.execute(select(Esp32Telemetry).where(
+        Esp32Telemetry.system_id == system_id, Esp32Telemetry.sequence == 4
+    ))).scalar_one()
+    entry = {
+        "type": "csv_import",
+        "source_file": "water_monitoring_postgres(1).csv",
+        "sensor_statuses": {"water_temperature_status": "Recorded"},
+        "raw_measurements_unavailable": True,
+    }
+    row.correction_log = [entry]
+    await test_session.commit()
+    response = await client.get("/api/v1/esp32/telemetry/search", params={
+        "system_id": str(system_id), "field": "all",
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["total"] == 5
+    item = response.json()["items"][0]
+    assert item["packet"]["water_temp_c"] == 29.0
+    assert item["correction_log"] == [entry]
+    archive = await client.get("/api/v1/esp32/telemetry", params={"system_id": str(system_id)})
+    assert archive.status_code == 200, archive.text
+    assert archive.json()[0]["correction_log"] == [entry]
