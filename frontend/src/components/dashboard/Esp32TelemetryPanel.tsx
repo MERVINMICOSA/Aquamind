@@ -169,7 +169,7 @@ function simplePacketMetrics(packet: Esp32SensorPacket, receivedAt: string): Sim
     { field: 'tds_ppm', label: 'TDS', value: packet.tds_calibrated ? packet.tds_ppm : null, unit: 'ppm', rawKey: 'tds' },
   ] as const
 
-  return candidates.flatMap(({ field, label, value, unit, rawKey }) => {
+  return candidates.flatMap<SimpleReading>(({ field, label, value, unit, rawKey }) => {
     const raw = packet.raw_readings?.[rawKey]
     if (field === 'ph' || field === 'tds_ppm') {
       const status = waterQualityStatus(packet, field)
