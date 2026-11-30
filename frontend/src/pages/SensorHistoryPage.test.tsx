@@ -83,7 +83,7 @@ describe('simplified ESP32 history', () => {
     expect(screen.getByRole('columnheader', { name: 'Air temperature' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Humidity' })).toBeInTheDocument()
     expect(screen.getByText('84.60 %')).toBeInTheDocument()
-    expect(screen.getAllByText('Not calibrated')).toHaveLength(2)
+    expect(screen.getAllByText('Reading unavailable · Calibration configuration not reported')).toHaveLength(2)
     expect(screen.getByText(/1 matching saved packets/)).toBeInTheDocument()
     expect(screen.getByText(/Showing history for/)).toHaveTextContent(SYSTEM.name)
     expect(screen.queryByLabelText('Aquaponics system')).not.toBeInTheDocument()
@@ -212,7 +212,7 @@ describe('simplified ESP32 history', () => {
     const tdsCell = screen.getByText('210 ppm').closest('td')
     expect(phCell).toHaveAttribute('title', 'Calibrated (ESP32)')
     expect(tdsCell).toHaveAttribute('title', 'Calibrated (ESP32)')
-    expect(screen.getByRole('note')).toHaveTextContent('saved calibration')
+    expect(screen.getByRole('note')).toHaveTextContent('device-calibrated')
     expect(screen.getByRole('columnheader', { name: 'pH (device reported)' }))
       .toBeInTheDocument()
   })
@@ -229,6 +229,20 @@ describe('simplified ESP32 history', () => {
     await user.click(screen.getByRole('button', { name: 'Search readings' }))
     expect(await screen.findByText('225 ppm')).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Calibrated (ESP32)' })).toBeInTheDocument()
+  })
+
+  it('distinguishes configured calibration from unavailable TDS values in history', async () => {
+    vi.mocked(searchEsp32Telemetry).mockResolvedValue({
+      items: [{ ...ITEM, packet: {
+        ...ITEM.packet,
+        tds_calibration_configured: true,
+        raw_readings: { tds: { status: 'read_error', error_code: 'tds_not_stable' } },
+      } }],
+      total: 1, limit: 25, offset: 0,
+    })
+    mount()
+    const cell = await screen.findByText('Sensor read: read error · Calibration configured (ESP32)')
+    expect(cell.closest('td')).not.toHaveAttribute('data-alert', 'low')
   })
 
   it('colors only out-of-range value cells red in All data history', async () => {
@@ -262,7 +276,7 @@ describe('simplified ESP32 history', () => {
     })
     mount()
     expect(await screen.findByText('27.56 °C')).toBeInTheDocument()
-    expect(screen.getAllByText('Not calibrated')[0]?.closest('td')).not.toHaveAttribute('data-alert')
+    expect(screen.getAllByText('Reading unavailable · Calibration configuration not reported')[0]?.closest('td')).not.toHaveAttribute('data-alert')
     expect(screen.getByRole('columnheader', { name: 'Water level' })).toBeInTheDocument()
     expect(screen.queryAllByText('Low')).toHaveLength(0)
     expect(screen.queryAllByText('High')).toHaveLength(0)
