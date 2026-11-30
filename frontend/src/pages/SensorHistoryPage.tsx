@@ -179,7 +179,7 @@ export function SensorHistoryPage() {
     ? null
     : FIELDS.find(item => item.value === applied.field) ?? null
   const items = visible?.data.items ?? []
-  const hasCorrections = items.some(item => !!item.correction_log?.length)
+  const hasRecordHistory = items.some(item => !!item.correction_log?.length)
   const chartRows: DashboardSensorReading[] = selectedField === null
     ? []
     : items.flatMap(item => {
@@ -394,7 +394,7 @@ export function SensorHistoryPage() {
                                 <th scope="col">Reading</th>
                                 <th scope="col">Status</th>
                               </>}
-                          {hasCorrections && <th scope="col">Correction history</th>}
+                          {hasRecordHistory && <th scope="col">Record history</th>}
                         </tr>
                       </thead>
                       <tbody>
@@ -435,16 +435,28 @@ export function SensorHistoryPage() {
                                     </>
                                   )
                                 })()}
-                            {hasCorrections && (
+                            {hasRecordHistory && (
                             <td>
                               {!!item.correction_log?.length && (
                                 <details>
-                                  <summary>{item.correction_log.length} documented correction(s)</summary>
+                                  <summary>{item.correction_log.length} record history entr{item.correction_log.length === 1 ? 'y' : 'ies'}</summary>
                                   {item.correction_log.map((entry, index) => (
                                     <p key={index}>
-                                      {FIELDS.find(field => field.value === entry.field)?.label}: {entry.original_value ?? 'No reading'} → {entry.value}
-                                      {' · '}{entry.reason} {' · '}{formatTime(entry.corrected_at)}
-                                      <small> (manual, not a device reading)</small>
+                                      {'type' in entry && entry.type === 'csv_import' ? (
+                                        <>
+                                          <strong>Imported from CSV</strong>
+                                          {' · '}Source file: {entry.source_file}
+                                          {entry.raw_measurements_unavailable === true && (
+                                            <small> · Original raw measurements unavailable</small>
+                                          )}
+                                        </>
+                                      ) : (
+                                        <>
+                                          {FIELDS.find(field => field.value === entry.field)?.label}: {entry.original_value ?? 'No reading'} → {entry.value}
+                                          {' · '}{entry.reason} {' · '}{formatTime(entry.corrected_at)}
+                                          <small> (manual correction, not a device reading)</small>
+                                        </>
+                                      )}
                                     </p>
                                   ))}
                                 </details>
