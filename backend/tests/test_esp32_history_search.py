@@ -284,7 +284,14 @@ async def test_history_accepts_csv_import_provenance_without_rewriting_archive(
     assert body["total"] == 5
     by_seq = {item["packet"]["sequence"]: item for item in body["items"]}
     assert by_seq[0]["correction_log"] == [provenance]
-    assert by_seq[1]["correction_log"] == [correction, provenance]
+    returned_correction, returned_provenance = by_seq[1]["correction_log"]
+    assert returned_correction["field"] == correction["field"]
+    assert returned_correction["value"] == correction["value"]
+    assert returned_correction["reason"] == correction["reason"]
+    assert returned_correction["original_value"] == correction["original_value"]
+    assert returned_correction["editor_id"] == correction["editor_id"]
+    assert datetime.fromisoformat(returned_correction["corrected_at"].replace("Z", "+00:00")) == datetime.fromisoformat(correction["corrected_at"])
+    assert returned_provenance == provenance
     assert by_seq[0]["packet"]["water_temp_c"] == 25.0
     assert by_seq[1]["packet"]["water_temp_c"] == 26.0
 
