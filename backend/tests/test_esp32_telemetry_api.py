@@ -121,3 +121,77 @@ def test_two_red_presence_probes_keep_raw_adc_separate_from_wet_dry():
     })
     assert packet2.reservoir_water_present is False
     assert packet2.raft2_water_present is True
+
+
+@pytest.mark.asyncio
+async def test_csv_import_provenance_and_manual_corrections_survive_all_history_endpoints(
+    client, test_session_factory,
+):
+    """Import metadata must not make authenticated history responses fail."""
+    from uuid import UUID, uuid4
+    from app.models.esp32_telemetry import Esp32Telemetry
+
+    response = await client.post(
+        "/api/v1/systems",
+        json={"name": "Import provenance", "timezone": "Asia/Manila", "is_active": True},
+    )
+    assert response.status_code == 201
+    system_id = UUID(response.json()["id"])
+    import_record = {
+        "type": "csv_import",
+        "source_file": "water_monitoring_postgres(1).csv",
+        "sensor_statuses": {
+            "water_temperature_status": "Recorded",
+            "ph_status": "Device reported; calibration not independently verified",
+            "tds_status": "Device reported; calibration not independently verified",
+        },
+        "raw_measurements_unavailable": True,
+        "extra_import_attribute": "preserve existing JSON keys",
+    }
+    correction = {
+        "field": "water_temp_c",
+        "value": 27.8,
+        "reason": "Reference measurement reviewed",
+        "original_value": 27.56,
+        "corrected_at": "2026-11-13T08:00:00Z",
+        "editor_id": str(uuid4()),
+    }
+    async with test_session_factory() as session:
+        session.add(Esp32Telemetry(
+            system_id=system_id,
+            device_id=PACKET["device_id"],
+            sequence=PACKET["sequence"],
+            uptime_ms=PACKET["uptime_ms"],
+            packet=PACKET,
+            correction_log=[import_record, correction],
+        ))
+        await session.commit()
+
+    for endpoint in ("/api/v1/esp32/telemetry", "/api/v1/esp32/telemetry/search",
+                     "/api/v1/esp32/telemetry/latest"):
+        result = await client.get(endpoint, params={"system_id": str(system_id)})
+        assert result.status_code == 200, result.text
+        data = result.json()
+        row = data[0] if endpoint.endswith("/telemetry") else (
+            data["items"][0] if endpoint.endswith("/search") else data
+        )
+        assert row["correction_log"][0] == import_record
+        assert row["correction_log"][1]["field"] == "water_temp_c"
+        assert row["correction_log"][1]["reason"] == correction["reason"]
+        assert row["packet"]["water_temp_c"] == PACKET["water_temp_c"]
+
+
+def test_unidentified_metadata_does_not_masquerade_as_manual_correction():
+    from uuid import uuid4
+    from pydantic import ValidationError
+    from app.schemas.esp32_telemetry import Esp32TelemetryResponse
+
+    data = {
+        "id": str(uuid4()),
+        "system_id": str(uuid4()),
+        "received_at": "2026-11-13T08:00:00Z",
+        "packet": PACKET,
+        "correction_log": [{"type": "unrecognized", "source_file": "unknown.csv"}],
+    }
+    with pytest.raises(ValidationError):
+        Esp32TelemetryResponse.model_validate(data)
