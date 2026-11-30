@@ -82,8 +82,11 @@ for compatibility with these 13 tables.
      --database aquamind_clean --compare-with aquamind_recovery
    ```
 
-   It prints the required-table check, number of active users/systems and
-   packet counts. For the recovered 2026-11-26 snapshot the archive was
+   The checker **requires exactly 13 application tables plus
+   \`alembic_version\` on the clean target**, and allows extra legacy tables
+   only in the source database used for comparison. It prints active
+   users/systems and packet counts. For the recovered 2026-11-26 snapshot
+   the archive was
    39,448 packets; counts may be higher if newer genuine packets arrived.
    The script refuses a switch when packet counts differ, even if both
    databases otherwise look valid.

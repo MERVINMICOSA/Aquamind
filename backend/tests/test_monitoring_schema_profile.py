@@ -24,6 +24,7 @@ from app.db.monitoring_schema import (
     MONITORING_APPLICATION_TABLES,
     MONITORING_DATABASE_TABLES,
     validate_monitoring_schema,
+    validate_exact_monitoring_schema,
 )
 from app.db.session import create_engine
 from app.main import app
@@ -50,8 +51,24 @@ def test_exact_reduced_schema_passes_read_only_compatibility_check():
         with engine.begin() as connection:
             create_minimal_schema(connection)
             validate_monitoring_schema(connection)
+            validate_exact_monitoring_schema(connection)
             from sqlalchemy import inspect
             assert set(inspect(connection).get_table_names()) == MONITORING_DATABASE_TABLES
+    finally:
+        engine.dispose()
+
+
+def test_extra_retired_table_is_rejected_only_by_exact_clean_schema_preflight():
+    engine = create_sync_engine("sqlite:///:memory:")
+    try:
+        with engine.begin() as connection:
+            create_minimal_schema(connection)
+            connection.exec_driver_sql("CREATE TABLE retired_feeding_events (id int)")
+            # Regular startup may temporarily run against a compatible
+            # full-schema database while a safe cutover is being prepared.
+            validate_monitoring_schema(connection)
+            with pytest.raises(RuntimeError, match="retired_feeding_events"):
+                validate_exact_monitoring_schema(connection)
     finally:
         engine.dispose()
 

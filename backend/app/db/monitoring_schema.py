@@ -66,3 +66,21 @@ def validate_monitoring_schema(connection: Connection) -> None:
             "Monitoring database is missing required columns: "
             + "; ".join(missing_columns)
         )
+
+
+
+def validate_exact_monitoring_schema(connection: Connection) -> None:
+    """Require exactly the planned 13 application tables plus Alembic marker.
+
+    This stricter check is for the PRE-SWITCH CLI on aquamind_clean only.
+    Normal service startup accepts a compatible database containing legacy
+    tables, so this check is deliberately separate from the base validator.
+    """
+    validate_monitoring_schema(connection)
+    extra_tables = set(inspect(connection).get_table_names()) - MONITORING_DATABASE_TABLES
+    if extra_tables:
+        raise RuntimeError(
+            "Monitoring-only database still has retired tables: "
+            + ", ".join(sorted(extra_tables))
+            + ". Review the clean copy before changing the website database."
+        )

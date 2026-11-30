@@ -20,7 +20,11 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from app.core.config import settings
-from app.db.monitoring_schema import MONITORING_DATABASE_TABLES, validate_monitoring_schema
+from app.db.monitoring_schema import (
+    MONITORING_DATABASE_TABLES,
+    validate_exact_monitoring_schema,
+    validate_monitoring_schema,
+)
 from app.db.session import create_engine
 
 
@@ -30,7 +34,7 @@ def database_name(value: str) -> str:
     return value
 
 
-async def inspect_database(name: str) -> dict[str, int]:
+async def inspect_database(name: str, *, strict: bool = False) -> dict[str, int]:
     url = make_url(settings.DATABASE_URL).set(database=name)
     if not url.drivername.startswith("postgresql+"):
         raise RuntimeError("PostgreSQL is required for the monitoring database")
@@ -39,7 +43,9 @@ async def inspect_database(name: str) -> dict[str, int]:
     engine = create_engine(url.render_as_string(hide_password=False))
     try:
         async with engine.connect() as connection:
-            await connection.run_sync(validate_monitoring_schema)
+            await connection.run_sync(
+                validate_exact_monitoring_schema if strict else validate_monitoring_schema
+            )
             user_count = (await connection.execute(
                 text("SELECT count(*) FROM users WHERE is_active = true")
             )).scalar_one()
@@ -69,7 +75,7 @@ async def main() -> int:
     args = parser.parse_args()
 
     try:
-        target = await inspect_database(args.database)
+        target = await inspect_database(args.database, strict=True)
         if args.compare_with is not None:
             if args.compare_with == args.database:
                 raise RuntimeError("Source and target must be distinct databases")
