@@ -28,6 +28,16 @@ describe('ESP32 history CSV export', () => {
     expect(csv).not.toContain('1249')
     expect(csv).not.toContain('17.4')
   })
+  it('exports calibrated ESP32 pH and TDS with calibrated status', () => {
+    const calibrated = { ...item, packet: {
+      ...item.packet, ph_calibrated: true, ph: 7.82,
+      tds_calibrated: true, tds_ppm: 210,
+    } }
+    const csv = buildEsp32HistoryCsv([calibrated], 'all')
+    expect(csv).toContain('7.82,"Calibrated (ESP32)"')
+    expect(csv).toContain('210,"Calibrated (ESP32)"')
+    expect(csv).not.toContain('calibration not independently verified')
+  })
   it('exports only the chosen measurement for an individual sensor filter', () => {
     const csv = buildEsp32HistoryCsv([item], 'humidity_pct')
     expect(csv).toContain('"Humidity (%)"')
