@@ -19,7 +19,7 @@ function usable(value: number | null | undefined): value is number {
 }
 
 function fault(status: Esp32RawReadStatus | undefined): boolean {
-  return status !== undefined && status !== 'ok' && status !== 'not_configured'
+  return status !== undefined && status !== 'ok' && status !== 'not_configured' && status !== 'not_sampled'
 }
 
 function usableRaw(status: Esp32RawReadStatus | undefined): boolean {

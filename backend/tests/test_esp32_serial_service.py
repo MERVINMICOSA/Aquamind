@@ -105,7 +105,9 @@ async def test_usb_packet_saved_and_visible_to_dashboard(
         "/api/v1/esp32/telemetry/latest", params={"system_id": str(system_id)},
     )
     assert latest.status_code == 200
-    assert latest.json()["packet"] == {**PACKET, "raw_readings": None, "reservoir_water_present": None, "raft2_water_present": None}
+    assert latest.json()["packet"] == {**PACKET, "raw_readings": None, "reservoir_water_present": None, "raft2_water_present": None,
+                                          "ph_calibration_configured": None, "tds_calibration_configured": None,
+                                          "measurement_completed_ms": None, "measurement_age_ms": None}
     assert latest.json()["packet"]["ph"] is None
     assert latest.json()["packet"]["tds_ppm"] is None
 
@@ -165,6 +167,47 @@ async def test_usb_raw_readings_survive_database_and_authenticated_api(
     assert latest.json()["packet"]["raw_readings"]["water_temperature"]["error_code"] == "ds18b20_disconnected"
     assert latest.json()["packet"]["ph"] is None
     assert latest.json()["packet"]["tds_ppm"] is None
+
+
+@pytest.mark.asyncio
+async def test_calibration_configured_and_measurement_age_survive_database(
+    client: AsyncClient, test_session_factory,
+):
+    system = await client.post(
+        "/api/v1/systems",
+        json={"name": "Calibration state", "timezone": "UTC", "is_active": True},
+    )
+    assert system.status_code == 201
+    system_id = UUID(system.json()["id"])
+    packet = Esp32SensorPacket.model_validate({
+        **PACKET,
+        "ph_calibration_configured": True,
+        "tds_calibration_configured": True,
+        "measurement_completed_ms": 30000,
+        "measurement_age_ms": 5000,
+        "raw_readings": {
+            "ph": {"status": "not_sampled", "error_code": "not_yet_measured"},
+            "tds": {"status": "read_error", "error_code": "tds_not_stable"},
+        },
+    })
+    assert await persist_esp32_packet(
+        test_session_factory,
+        system_id=system_id,
+        expected_device_id=PACKET["device_id"],
+        packet=packet,
+    ) == "created"
+    latest = await client.get(
+        "/api/v1/esp32/telemetry/latest",
+        params={"system_id": str(system_id)},
+    )
+    assert latest.status_code == 200
+    stored = latest.json()["packet"]
+    assert stored["tds_calibration_configured"] is True
+    assert stored["tds_calibrated"] is False
+    assert stored["tds_ppm"] is None
+    assert stored["measurement_completed_ms"] == 30000
+    assert stored["measurement_age_ms"] == 5000
+    assert stored["raw_readings"]["ph"]["status"] == "not_sampled"
 
 
 @pytest.mark.asyncio
