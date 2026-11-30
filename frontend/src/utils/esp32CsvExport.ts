@@ -44,7 +44,7 @@ export function buildEsp32HistoryCsv(items: Esp32Telemetry[], chosenField: Esp32
     : FIELDS.filter(field => field.key === chosenField)
 
   const header = ['Received at (UTC)', 'Device ID', 'Sequence', 'Uptime (ms)',
-    ...fields.flatMap(field => [field.header, `${field.header} status`]), 'Display time (PHT)', 'Data source', 'Manual correction log (JSON)']
+    ...fields.flatMap(field => [field.header, `${field.header} status`]), 'Display time (PHT)', 'Data source', 'Record history: corrections and CSV provenance (JSON)']
   const rows: (string | number | null)[][] = items.map(item => [
     item.received_at,
     item.packet.device_id,
@@ -52,7 +52,11 @@ export function buildEsp32HistoryCsv(items: Esp32Telemetry[], chosenField: Esp32
     item.packet.uptime_ms,
     ...fields.flatMap(field => measurement(item, field)),
     philippineIso(historyTime(item)),
-    item.packet.device_id === 'test-esp32-devkit-01' ? 'Imported validation; original UTC label is not verified receipt' : 'Automatic receipt',
+    item.correction_log?.some(entry => 'type' in entry && entry.type === 'csv_import')
+      ? 'Imported CSV (see stored provenance)'
+      : item.packet.device_id === 'test-esp32-devkit-01'
+        ? 'Imported validation; original UTC label is not verified receipt'
+        : 'Automatic receipt',
     JSON.stringify(item.correction_log ?? []),
   ])
   return [header, ...rows].map(row => row.map(safeCell).join(',')).join('\r\n') + '\r\n'
