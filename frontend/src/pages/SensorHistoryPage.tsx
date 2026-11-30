@@ -59,14 +59,14 @@ function packetMeasurement(
   const spec = FIELDS.find(candidate => candidate.value === field)
   if (!spec) return { value: null, detail: 'Unsupported sensor' }
 
-  const raw = item.packet.raw_readings?.[spec.rawKey]
-  if (raw && raw.status !== 'ok') {
-    return { value: null, detail: `Sensor read: ${raw.status.replaceAll('_', ' ')}` }
-  }
-
   if (field === 'ph' || field === 'tds_ppm') {
     const status = waterQualityStatus(item.packet, field)
     return { value: status.value, detail: status.detail }
+  }
+
+  const raw = item.packet.raw_readings?.[spec.rawKey]
+  if (raw && raw.status !== 'ok') {
+    return { value: null, detail: `Sensor read: ${raw.status.replaceAll('_', ' ')}` }
   }
   const value = item.packet[field]
   if (value === null || !Number.isFinite(value)) {
