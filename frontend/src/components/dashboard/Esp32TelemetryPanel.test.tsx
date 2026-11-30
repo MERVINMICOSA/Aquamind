@@ -58,7 +58,7 @@ describe('ESP32 telemetry dashboard panel', () => {
     render(<Esp32TelemetryPanel systemId="system-1" />)
 
     expect(await screen.findByText('27.56 °C')).toBeInTheDocument()
-    expect(screen.getAllByText('Not calibrated')).toHaveLength(2)
+    expect(screen.getAllByText('Not calibrated')).toHaveLength(4)
     expect(screen.getByText(/17\.45 \(not a valid calibrated pH reading\)/)).toBeInTheDocument()
     expect(screen.getByText(/1249 ppm \(not calibrated\)/)).toBeInTheDocument()
     expect(screen.getAllByText('No reading').length).toBeGreaterThanOrEqual(3)
