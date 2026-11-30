@@ -26,6 +26,8 @@ from app.services.esp32_serial_service import Esp32SerialWorker
 from uuid import UUID
 
 from app.api.esp32_telemetry import router as esp32_telemetry_router
+from app.api.monitoring_actuators import router as monitoring_actuators_router
+from app.db.monitoring_schema import validate_monitoring_schema
 
 from app.api.systems import (
     router as systems_router,
@@ -142,6 +144,18 @@ async def lifespan(
     esp32_serial_worker = None
 
     try:
+        if settings.AQUAMIND_MONITORING_ONLY:
+            # Retired automation tables are absent in the reduced schema.
+            # Never initialize the old GPIO executor or sensor automation.
+            if settings.HARDWARE_ENABLED:
+                raise RuntimeError(
+                    "AQUAMIND_MONITORING_ONLY requires HARDWARE_ENABLED=false"
+                )
+            # Verify schema compatibility before the API or serial worker starts.
+            # This is read-only: it never migrates, rebuilds, or deletes records.
+            async with engine.connect() as connection:
+                await connection.run_sync(validate_monitoring_schema)
+
         # ====================================================
         # ACTUATOR HARDWARE
         # ====================================================
@@ -359,35 +373,38 @@ app.include_router(
     ],
 )
 
-app.include_router(
-    tanks_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        tanks_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
-app.include_router(
-    grow_beds_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        grow_beds_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
-app.include_router(
-    reservoirs_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        reservoirs_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
 app.include_router(
     sensors_router,
@@ -429,45 +446,46 @@ app.include_router(
     ],
 )
 
+# The slim profile preserves the Dashboard's GET list without exposing
+# any actuator write/execute commands or old automation controls.
 app.include_router(
-    actuators_router,
+    monitoring_actuators_router if settings.AQUAMIND_MONITORING_ONLY else actuators_router,
     prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
+    dependencies=[Depends(get_current_user)],
 )
 
-app.include_router(
-    actuator_events_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        actuator_events_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
-app.include_router(
-    automation_rules_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        automation_rules_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
-app.include_router(
-    automation_runs_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        automation_runs_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
 app.include_router(
     sensor_calibrations_router,
@@ -479,35 +497,38 @@ app.include_router(
     ],
 )
 
-app.include_router(
-    feeding_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        feeding_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
-app.include_router(
-    refill_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        refill_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
-app.include_router(
-    system_events_router,
-    prefix="/api/v1",
-    dependencies=[
-        Depends(
-            get_current_user
-        )
-    ],
-)
+if not settings.AQUAMIND_MONITORING_ONLY:
+    app.include_router(
+        system_events_router,
+        prefix="/api/v1",
+        dependencies=[
+            Depends(
+                get_current_user
+            )
+        ],
+    )
 
 
 # USB serial ingestion is local; telemetry GET endpoints require login.
