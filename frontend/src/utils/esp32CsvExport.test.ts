@@ -44,6 +44,22 @@ describe('ESP32 history CSV export', () => {
     expect(csv).not.toContain('"Water temperature (C)"')
     expect(csv).toContain(',65,"Recorded"')
   })
+  it('preserves CSV import provenance and distinguishes it from manual corrections', () => {
+    const csv = buildEsp32HistoryCsv([{
+      ...item,
+      correction_log: [{
+        type: 'csv_import',
+        source_file: 'water_monitoring_postgres(1).csv',
+        sensor_statuses: { ph_status: 'Device reported; calibration not independently verified' },
+        raw_measurements_unavailable: true,
+      }],
+    }], 'all')
+    expect(csv).toContain('Imported CSV (see stored provenance)')
+    expect(csv).toContain('Record history: corrections and CSV provenance (JSON)')
+    expect(csv).toContain('water_monitoring_postgres(1).csv')
+    expect(csv).toContain('raw_measurements_unavailable')
+    expect(csv).not.toContain('Automatic receipt')
+  })
   it('escapes commas, quotes and potentially dangerous spreadsheet values', () => {
     const csv = buildEsp32HistoryCsv([
       { ...item, packet: { ...item.packet, device_id: '=HYPERLINK("example","test"),extra' } },
