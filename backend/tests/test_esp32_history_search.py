@@ -244,3 +244,43 @@ async def test_history_is_read_only_and_preserves_existing_corrections(client, t
     assert item["packet"]["water_temp_c"] == 25.0
     assert len(item["correction_log"]) == 1
     assert item["correction_log"][0]["value"] == 25.3
+
+
+async def test_csv_provenance_and_manual_edits_are_both_readable_without_mutation(
+    client, test_session,
+):
+    system_id, _ = await populate_history(test_session)
+    row = (await test_session.execute(select(Esp32Telemetry).where(
+        Esp32Telemetry.system_id == system_id, Esp32Telemetry.sequence == 0
+    ))).scalar_one()
+    provenance = {
+        "type": "csv_import",
+        "source_file": "water_monitoring_postgres(1).csv",
+        "sensor_statuses": {
+            "water_temperature_status": "Recorded",
+            "ph_status": "Device reported; calibration not independently verified",
+        },
+        "raw_measurements_unavailable": True,
+    }
+    correction = {
+        "field": "water_temp_c", "value": 25.3,
+        "reason": "Reference thermometer", "original_value": 25.0,
+        "corrected_at": "2026-11-01T13:00:00+00:00",
+        "editor_id": str(uuid4()),
+    }
+    row.correction_log = [provenance, correction]
+    await test_session.commit()
+
+    resp = await client.get("/api/v1/esp32/telemetry/search", params={
+        "system_id": str(system_id), "field": "all",
+    })
+    assert resp.status_code == 200, resp.text
+    selected = next(item for item in resp.json()["items"] if item["id"] == str(row.id))
+    assert selected["packet"]["water_temp_c"] == 25.0
+    assert selected["correction_log"][0] == provenance
+    assert selected["correction_log"][1]["field"] == "water_temp_c"
+    assert selected["correction_log"][1]["value"] == 25.3
+    assert selected["correction_log"][1]["original_value"] == 25.0
+
+    await test_session.refresh(row)
+    assert row.correction_log == [provenance, correction]
