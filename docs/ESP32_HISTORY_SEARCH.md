@@ -38,11 +38,18 @@ measurement time).
 Water temperature, air temperature, humidity, water-level percentage,
 water height, ultrasonic distance, and device-reported pH / TDS.
 
-Archived pH and TDS values are **firmware claims, not independently verified
-calibration results**. They are labeled as device reported and must not
-be treated as trusted water-quality readings, even if the ESP32 packet
-claims calibration. Unverified voltage/estimated fields are never silently
-converted into calibrated measurements.
+For pH and TDS, the History table and CSV export now show **Calibrated
+(ESP32)** when the archived packet's `ph_calibrated` or `tds_calibrated`
+flag is true, its numeric measurement is present, and the associated raw-read
+status is not a failure. The current Sensors view also displays these
+device-calibrated values instead of hiding them for lack of a separate
+registered-sensor verification record.
+
+This label records what the ESP32 firmware reported; it is not independent
+proof of probe accuracy or a substitute for a formal AquaMind verification
+record. The registered sensor bridge still requires its separate human-
+verified calibration before publishing pH/TDS as trusted registered readings.
+Uncalibrated estimates and raw voltages remain diagnostic only.
 
 If a packet has a later explicit raw-read fault, its value is marked as
 faulty rather than being silently reported as a good measurement.
