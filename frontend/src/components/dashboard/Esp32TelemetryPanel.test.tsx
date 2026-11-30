@@ -58,8 +58,7 @@ describe('ESP32 telemetry dashboard panel', () => {
     render(<Esp32TelemetryPanel systemId="system-1" />)
 
     expect(await screen.findByText('27.56 °C')).toBeInTheDocument()
-    expect(screen.getAllByText('Reading unavailable')).toHaveLength(2)
-    expect(screen.getAllByText('Reading unavailable · Calibration configuration not reported')).toHaveLength(2)
+    expect(screen.getAllByText('Not calibrated')).toHaveLength(4)
     expect(screen.getByText(/17\.45 \(not a valid calibrated pH reading\)/)).toBeInTheDocument()
     expect(screen.getByText(/1249 ppm \(not calibrated\)/)).toBeInTheDocument()
     expect(screen.getAllByText('No reading').length).toBeGreaterThanOrEqual(3)
@@ -89,7 +88,7 @@ describe('ESP32 telemetry dashboard panel', () => {
         raw_readings: { ph: { status: 'read_error' as const, error_code: 'failed_adc' } } },
     }])
     render(<Esp32TelemetryPanel systemId="system-1" />)
-    expect(await screen.findByText('Sensor read: read error')).toBeInTheDocument()
+    expect(await screen.findByText('Sensor read unavailable')).toBeInTheDocument()
     expect(screen.queryByText('7.82')).not.toBeInTheDocument()
   })
 
@@ -106,27 +105,6 @@ describe('ESP32 telemetry dashboard panel', () => {
     expect(screen.getByText('210 ppm')).toBeInTheDocument()
     expect(screen.getAllByText('Calibrated (ESP32)')).toHaveLength(2)
     expect(screen.queryByText('Not calibrated')).not.toBeInTheDocument()
-  })
-
-  it('shows configured calibration separately when the latest TDS read is missing', async () => {
-    vi.mocked(listEsp32Telemetry).mockResolvedValue([{
-      id: 'row-unavailable', system_id: 'system-1',
-      received_at: '2026-11-03T00:00:00Z',
-      packet: {
-        ...packet,
-        ph_calibration_configured: true,
-        tds_calibration_configured: true,
-        measurement_completed_ms: 30000,
-        measurement_age_ms: 6000,
-        raw_readings: {
-          tds: { status: 'read_error' as const, error_code: 'tds_not_stable' },
-        },
-      },
-    }])
-    render(<Esp32TelemetryPanel systemId="system-1" />)
-    expect(await screen.findByText('Sensor read: read error')).toBeInTheDocument()
-    expect(screen.getAllByText('Calibration configured (ESP32)').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText(/Last completed physical sensor cycle 6s/)).toBeInTheDocument()
   })
 
   it('shows the latest USB reading even when no historical packet is saved', async () => {

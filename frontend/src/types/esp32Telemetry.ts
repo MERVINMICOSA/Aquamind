@@ -2,7 +2,6 @@
 export type Esp32RawReadStatus =
   | 'ok'
   | 'not_configured'
-  | 'not_sampled'
   | 'disconnected'
   | 'timeout'
   | 'read_error'
@@ -45,16 +44,10 @@ export interface Esp32SensorPacket {
   ph_unverified_estimate: number | null
   ph_calibrated: boolean
   ph: number | null
-  /** Firmware calibration state, independent of reading availability. */
-  ph_calibration_configured?: boolean | null
   tds_voltage_v: number | null
   tds_unverified_ppm: number | null
   tds_calibrated: boolean
   tds_ppm: number | null
-  tds_calibration_configured?: boolean | null
-  /** Completed physical cycle and age in ESP32 uptime milliseconds. */
-  measurement_completed_ms?: number | null
-  measurement_age_ms?: number | null
   distance_cm: number | null
   water_height_cm: number | null
   water_level_pct: number | null

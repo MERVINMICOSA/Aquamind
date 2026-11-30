@@ -13,7 +13,6 @@ import { SensorTrendChart } from '../components/sensors/SensorTrendChart'
 import { downloadEsp32HistoryCsv } from '../utils/esp32CsvExport'
 import { historyTime, formatPhilippineTime, philippineDayStart, philippineDayEnd } from '../utils/esp32HistoryTime'
 import { readingAlertForPacket } from '../components/dashboard/esp32WarningRules'
-import { waterQualityStatus } from '../utils/esp32Calibration'
 import './SensorHistoryPage.css'
 
 const PAGE_SIZE = 25
@@ -59,18 +58,29 @@ function packetMeasurement(
   const spec = FIELDS.find(candidate => candidate.value === field)
   if (!spec) return { value: null, detail: 'Unsupported sensor' }
 
-  if (field === 'ph' || field === 'tds_ppm') {
-    const status = waterQualityStatus(item.packet, field)
-    return { value: status.value, detail: status.detail }
-  }
-
   const raw = item.packet.raw_readings?.[spec.rawKey]
   if (raw && raw.status !== 'ok') {
     return { value: null, detail: `Sensor read: ${raw.status.replaceAll('_', ' ')}` }
   }
+
   const value = item.packet[field]
   if (value === null || !Number.isFinite(value)) {
+    if (field === 'ph' && !item.packet.ph_calibrated) {
+      return { value: null, detail: 'Not calibrated' }
+    }
+    if (field === 'tds_ppm' && !item.packet.tds_calibrated) {
+      return { value: null, detail: 'Not calibrated' }
+    }
     return { value: null, detail: 'No reading' }
+  }
+
+  // Calibrated readings have already been converted by the ESP32 firmware.
+  // This describes the source of calibration; independent server verification
+  // (if any) belongs to separate registered sensor calibration records.
+  if (field === 'ph' || field === 'tds_ppm') {
+    const calibrated = field === 'ph' ? item.packet.ph_calibrated : item.packet.tds_calibrated
+    if (!calibrated) return { value: null, detail: 'Not calibrated' }
+    return { value, detail: 'Calibrated (ESP32)' }
   }
   return { value, detail: 'Archived ESP32 reading' }
 }
@@ -318,11 +328,10 @@ export function SensorHistoryPage() {
 
           {(applied.field === 'all' || selectedField?.diagnostic) && (
             <p className="sensor-history-warning" role="note">
-              "Calibrated (ESP32)" means a usable device-calibrated measurement
-              was reported. If no value is available, the reading status and
-              firmware calibration configuration are shown separately where known.
-              Older packets may lack calibration-configuration diagnostics.
-              Independent verification requires separately documented evidence.
+              pH and TDS values marked calibrated are calculated using the ESP32's
+              saved calibration. The label "Calibrated (ESP32)" reflects the
+              firmware status; separate AquaMind verification records are managed
+              under Sensor calibration. Uncalibrated estimates remain excluded.
             </p>
           )}
 

@@ -12,7 +12,7 @@ class Esp32RawSensorReading(BaseModel):
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    status: Literal["ok", "not_configured", "not_sampled", "disconnected", "timeout", "read_error"]
+    status: Literal["ok", "not_configured", "disconnected", "timeout", "read_error"]
     value: float | None = None
     unit: Literal[
         "adc_count", "microseconds", "celsius", "percent", "sensor_ticks", "volts"
@@ -67,24 +67,13 @@ class Esp32SensorPacket(BaseModel):
     water_temp_c: float | None = Field(default=None, ge=-10, le=90)
     ph_voltage_v: float | None = Field(default=None, ge=0, le=5)
     ph_unverified_estimate: float | None = Field(default=None, ge=-1000, le=1000)
-    # Legacy flag: usable *calibrated reading present*, not proof that
-    # calibration coefficients were erased when a read was unavailable.
     ph_calibrated: bool
     ph: float | None = Field(default=None, ge=0, le=14)
-    # Explicit firmware configuration, independent of current read success.
-    # None for archived packets that predate this optional v1 extension.
-    ph_calibration_configured: bool | None = None
 
     tds_voltage_v: float | None = Field(default=None, ge=0, le=5)
     tds_unverified_ppm: float | None = Field(default=None, ge=0, le=100000)
     tds_calibrated: bool
     tds_ppm: float | None = Field(default=None, ge=0, le=100000)
-    tds_calibration_configured: bool | None = None
-
-    # One physical sensor cycle may be included in multiple 5-second USB
-    # reports. This is ESP32 monotonic uptime, not an absolute timestamp.
-    measurement_completed_ms: int | None = Field(default=None, ge=0, le=4294967295)
-    measurement_age_ms: int | None = Field(default=None, ge=0, le=4294967295)
 
     distance_cm: float | None = Field(default=None, ge=0, le=100000)
     water_height_cm: float | None = Field(default=None, ge=0, le=100000)
@@ -104,13 +93,7 @@ class Esp32SensorPacket(BaseModel):
         if self.ph_calibrated != (self.ph is not None):
             raise ValueError("ph requires ph_calibrated=true; uncalibrated ph must be null")
         if self.tds_calibrated != (self.tds_ppm is not None):
-            raise ValueError("tds_ppm requires tds_calibrated=true; unavailable tds_ppm must be null")
-        if self.ph_calibration_configured is False and self.ph_calibrated:
-            raise ValueError("calibrated pH reading requires configured pH calibration")
-        if self.tds_calibration_configured is False and self.tds_calibrated:
-            raise ValueError("calibrated TDS reading requires configured TDS calibration")
-        if (self.measurement_completed_ms is None) != (self.measurement_age_ms is None):
-            raise ValueError("measurement_completed_ms and measurement_age_ms must be reported together")
+            raise ValueError("tds_ppm requires tds_calibrated=true; uncalibrated tds_ppm must be null")
         return self
 
 
