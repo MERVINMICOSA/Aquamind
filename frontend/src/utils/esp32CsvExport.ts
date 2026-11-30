@@ -1,10 +1,10 @@
 import type { Esp32Telemetry, Esp32RawReadings } from '../types/esp32Telemetry'
 import type { Esp32HistoryField } from '../services/esp32TelemetryService'
-import { historyTime, philippineIso } from './esp32HistoryTime'
-import { waterQualityStatus } from './esp32Calibration'
 
 type Field = Exclude<Esp32HistoryField, 'all'>
 
+// The 22 columns and their order follow the operator-supplied
+// "back up database" workbook (A:V). No stored values are modified.
 const FIELDS: { key: Field; header: string; rawKey: keyof Esp32RawReadings }[] = [
   { key: 'water_temp_c', header: 'Water temperature (C)', rawKey: 'water_temperature' },
   { key: 'air_temp_c', header: 'Air temperature (C)', rawKey: 'air_temperature' },
@@ -19,42 +19,55 @@ const FIELDS: { key: Field; header: string; rawKey: keyof Esp32RawReadings }[] =
 function safeCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return ''
   if (typeof value === 'number') return Number.isFinite(value) ? String(value) : ''
-  // Prevent spreadsheet formulas embedded in device-provided strings.
+  // Prevent CSV formula injection from untrusted device strings.
   const guarded = /^[\s]*[=+\-@]|^[\t\r\n]/.test(value) ? `'${value}` : value
   return `"${guarded.replaceAll('"', '""')}"`
 }
 
+/** Match the workbook's DATEVALUE/TIMEVALUE formulas based on received_at UTC. */
+function utcDateTime(receivedAt: string): [string, string] {
+  const date = new Date(receivedAt)
+  if (!Number.isFinite(date.getTime())) return ['', '']
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const hour = date.getUTCHours()
+  return [
+    `${pad(date.getUTCMonth() + 1)}/${pad(date.getUTCDate())}/${date.getUTCFullYear()}`,
+    `${hour % 12 || 12}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())} ${hour >= 12 ? 'PM' : 'AM'}`,
+  ]
+}
+
 function measurement(item: Esp32Telemetry, field: typeof FIELDS[number]): [number | null, string] {
-  if (field.key === 'ph' || field.key === 'tds_ppm') {
-    const status = waterQualityStatus(item.packet, field.key)
-    return [status.value, status.detail]
-  }
   const raw = item.packet.raw_readings?.[field.rawKey]
   if (raw && raw.status !== 'ok') {
     return [null, `Sensor read: ${raw.status.replaceAll('_', ' ')}`]
   }
   const value = item.packet[field.key]
+  if (field.key === 'ph' || field.key === 'tds_ppm') {
+    const flag = field.key === 'ph' ? item.packet.ph_calibrated : item.packet.tds_calibrated
+    if (!flag || value === null || !Number.isFinite(value)) return [null, 'No reading']
+    // The workbook calls these "Device reported" instead of implying
+    // independent calibration verification.
+    return [value, 'Device reported']
+  }
   if (value === null || !Number.isFinite(value)) return [null, 'No reading']
   return [value, 'Recorded']
 }
 
-/** One CSV row per archived packet, never fabricated for missing measurements. */
+/** Export only the 22 reference columns. Import metadata stays in PostgreSQL. */
 export function buildEsp32HistoryCsv(items: Esp32Telemetry[], chosenField: Esp32HistoryField): string {
   const fields = chosenField === 'all'
     ? FIELDS
     : FIELDS.filter(field => field.key === chosenField)
 
-  const header = ['Received at (UTC)', 'Device ID', 'Sequence', 'Uptime (ms)',
-    ...fields.flatMap(field => [field.header, `${field.header} status`]), 'Display time (PHT)', 'Data source', 'Manual correction log (JSON)']
+  const header = ['DATE', 'TIME', 'Received at (UTC)', 'Device ID', 'Sequence', 'Uptime (ms)',
+    ...fields.flatMap(field => [field.header, `${field.header} status`])]
   const rows: (string | number | null)[][] = items.map(item => [
+    ...utcDateTime(item.received_at),
     item.received_at,
     item.packet.device_id,
     item.packet.sequence,
     item.packet.uptime_ms,
     ...fields.flatMap(field => measurement(item, field)),
-    philippineIso(historyTime(item)),
-    item.packet.device_id === 'test-esp32-devkit-01' ? 'Imported validation; original UTC label is not verified receipt' : 'Automatic receipt',
-    JSON.stringify(item.correction_log ?? []),
   ])
   return [header, ...rows].map(row => row.map(safeCell).join(',')).join('\r\n') + '\r\n'
 }
