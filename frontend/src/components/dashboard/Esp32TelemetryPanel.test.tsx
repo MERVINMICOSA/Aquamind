@@ -66,6 +66,47 @@ describe('ESP32 telemetry dashboard panel', () => {
     expect(listEsp32Telemetry).toHaveBeenCalledWith('system-1')
   })
 
+  it('labels firmware-calibrated pH and TDS on the detailed panel', async () => {
+    vi.mocked(listEsp32Telemetry).mockResolvedValue([{
+      id: 'row-calibrated', system_id: 'system-1',
+      received_at: '2026-11-03T00:00:00Z',
+      packet: { ...packet, ph_calibrated: true, ph: 7.82,
+        tds_calibrated: true, tds_ppm: 210 },
+    }])
+    render(<Esp32TelemetryPanel systemId="system-1" />)
+    expect(await screen.findByText('7.82')).toBeInTheDocument()
+    expect(screen.getByText('210 ppm')).toBeInTheDocument()
+    expect(screen.getAllByText('Calibrated (ESP32)').length).toBeGreaterThanOrEqual(4)
+    expect(screen.queryByText('Sensor read unavailable')).not.toBeInTheDocument()
+  })
+
+  it('does not advertise a failed raw read as a calibrated measurement', async () => {
+    vi.mocked(listEsp32Telemetry).mockResolvedValue([{
+      id: 'row-fault', system_id: 'system-1',
+      received_at: '2026-11-03T00:00:00Z',
+      packet: { ...packet, ph_calibrated: true, ph: 7.82,
+        raw_readings: { ph: { status: 'read_error' as const, error_code: 'failed_adc' } } },
+    }])
+    render(<Esp32TelemetryPanel systemId="system-1" />)
+    expect(await screen.findByText('Sensor read unavailable')).toBeInTheDocument()
+    expect(screen.queryByText('7.82')).not.toBeInTheDocument()
+  })
+
+  it('shows calibrated pH and TDS on the simplified monitoring cards', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T00:00:05Z'))
+    vi.mocked(listEsp32Telemetry).mockResolvedValue([{
+      id: 'row-simple-calibrated', system_id: 'system-1',
+      received_at: '2026-11-03T00:00:00Z',
+      packet: { ...packet, ph_calibrated: true, ph: 7.82,
+        tds_calibrated: true, tds_ppm: 210 },
+    }])
+    render(<Esp32TelemetryPanel systemId="system-1" mode="simple" />)
+    expect(await screen.findByText('7.82 pH')).toBeInTheDocument()
+    expect(screen.getByText('210 ppm')).toBeInTheDocument()
+    expect(screen.getAllByText('Calibrated (ESP32)')).toHaveLength(2)
+    expect(screen.queryByText('Not calibrated')).not.toBeInTheDocument()
+  })
+
   it('shows the latest USB reading even when no historical packet is saved', async () => {
     vi.mocked(listEsp32Telemetry).mockResolvedValue([])
     vi.mocked(getLatestEsp32Telemetry).mockResolvedValue({
