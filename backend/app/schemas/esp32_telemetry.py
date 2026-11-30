@@ -12,7 +12,7 @@ class Esp32RawSensorReading(BaseModel):
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    status: Literal["ok", "not_configured", "disconnected", "timeout", "read_error"]
+    status: Literal["ok", "not_configured", "not_sampled", "disconnected", "timeout", "read_error"]
     value: float | None = None
     unit: Literal[
         "adc_count", "microseconds", "celsius", "percent", "sensor_ticks", "volts"
