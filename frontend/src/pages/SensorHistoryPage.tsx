@@ -169,7 +169,7 @@ export function SensorHistoryPage() {
     ? null
     : FIELDS.find(item => item.value === applied.field) ?? null
   const items = visible?.data.items ?? []
-  const hasCorrections = items.some(item => !!item.correction_log?.length)
+  const hasRecordNotes = items.some(item => !!item.correction_log?.length)
   const chartRows: DashboardSensorReading[] = selectedField === null
     ? []
     : items.flatMap(item => {
@@ -385,7 +385,7 @@ export function SensorHistoryPage() {
                                 <th scope="col">Reading</th>
                                 <th scope="col">Status</th>
                               </>}
-                          {hasCorrections && <th scope="col">Correction history</th>}
+                          {hasRecordNotes && <th scope="col">Record notes</th>}
                         </tr>
                       </thead>
                       <tbody>
@@ -426,21 +426,28 @@ export function SensorHistoryPage() {
                                     </>
                                   )
                                 })()}
-                            {hasCorrections && (
-                            <td>
-                              {!!item.correction_log?.length && (
-                                <details>
-                                  <summary>{item.correction_log.length} documented correction(s)</summary>
-                                  {item.correction_log.map((entry, index) => (
-                                    <p key={index}>
-                                      {FIELDS.find(field => field.value === entry.field)?.label}: {entry.original_value ?? 'No reading'} → {entry.value}
-                                      {' · '}{entry.reason} {' · '}{formatTime(entry.corrected_at)}
-                                      <small> (manual, not a device reading)</small>
-                                    </p>
-                                  ))}
-                                </details>
-                              )}
-                            </td>
+                            {hasRecordNotes && (
+                              <td>
+                                {!!item.correction_log?.length && (
+                                  <details>
+                                    <summary>{item.correction_log.length} record note(s)</summary>
+                                    {item.correction_log.map((entry, index) => (
+                                      'type' in entry && entry.type === 'csv_import'
+                                        ? <p key={index}>
+                                            CSV import provenance
+                                            {entry.source_file ? ` · ${entry.source_file}` : ''}
+                                            {entry.raw_measurements_unavailable
+                                              ? ' · Raw sensor measurements unavailable' : ''}
+                                          </p>
+                                        : <p key={index}>
+                                            {FIELDS.find(field => field.value === entry.field)?.label}: {entry.original_value ?? 'No reading'} → {entry.value}
+                                            {' · '}{entry.reason} {' · '}{formatTime(entry.corrected_at)}
+                                            <small> (manual, not a device reading)</small>
+                                          </p>
+                                    ))}
+                                  </details>
+                                )}
+                              </td>
                             )}
                           </tr>
                         ))}
