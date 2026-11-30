@@ -244,3 +244,52 @@ async def test_history_is_read_only_and_preserves_existing_corrections(client, t
     assert item["packet"]["water_temp_c"] == 25.0
     assert len(item["correction_log"]) == 1
     assert item["correction_log"][0]["value"] == 25.3
+
+
+async def test_history_accepts_csv_import_provenance_without_rewriting_archive(
+    client, test_session,
+):
+    """Import provenance is not a value correction; both must serialize."""
+    system_id, _ = await populate_history(test_session)
+    rows = (await test_session.execute(
+        select(Esp32Telemetry).where(Esp32Telemetry.system_id == system_id)
+        .order_by(Esp32Telemetry.sequence)
+    )).scalars().all()
+    provenance = {
+        "type": "csv_import",
+        "source_file": "water_monitoring_postgres(1).csv",
+        "sensor_statuses": {
+            "ph_status": "Device reported; calibration not independently verified",
+            "tds_status": "Device reported; calibration not independently verified",
+        },
+        "raw_measurements_unavailable": True,
+    }
+    correction = {
+        "field": "water_temp_c",
+        "value": 25.3,
+        "reason": "Reference thermometer",
+        "original_value": 25.0,
+        "corrected_at": "2026-11-01T13:00:00+00:00",
+        "editor_id": str(uuid4()),
+    }
+    rows[0].correction_log = [provenance]
+    rows[1].correction_log = [correction, provenance]
+    await test_session.commit()
+
+    resp = await client.get("/api/v1/esp32/telemetry/search", params={
+        "system_id": str(system_id), "field": "all", "limit": 25,
+    })
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["total"] == 5
+    by_seq = {item["packet"]["sequence"]: item for item in body["items"]}
+    assert by_seq[0]["correction_log"] == [provenance]
+    assert by_seq[1]["correction_log"] == [correction, provenance]
+    assert by_seq[0]["packet"]["water_temp_c"] == 25.0
+    assert by_seq[1]["packet"]["water_temp_c"] == 26.0
+
+    # No provenance is removed, and the database stays unchanged by search.
+    await test_session.refresh(rows[0])
+    await test_session.refresh(rows[1])
+    assert rows[0].correction_log == [provenance]
+    assert rows[1].correction_log == [correction, provenance]
