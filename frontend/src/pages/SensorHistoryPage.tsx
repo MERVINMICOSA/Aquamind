@@ -78,7 +78,7 @@ function packetMeasurement(
   if (field === 'ph' || field === 'tds_ppm') {
     const claimed = field === 'ph' ? item.packet.ph_calibrated : item.packet.tds_calibrated
     if (!claimed) return { value: null, detail: 'Not calibrated' }
-    return { value, detail: 'Device reported — not independently verified' }
+    return { value, detail: 'Calibrated (ESP32)' }
   }
   return { value, detail: 'Archived ESP32 reading' }
 }
@@ -403,6 +403,9 @@ export function SensorHistoryPage() {
                                       className={alert ? 'sensor-history-cell--alert' : undefined}
                                       title={alert?.message ?? measurement.detail}>
                                       <span>{displayValue(measurement, field.value)}</span>
+                                      {measurement.value !== null && (field.value === 'ph' || field.value === 'tds_ppm') && (
+                                        <small className="sensor-history-cell__calibration">Calibrated (ESP32)</small>
+                                      )}
                                       {alert && <small className="sensor-history-cell__label">
                                         {alert.severity === 'fault' ? 'Sensor fault' : alert.severity === 'low' ? 'Low' : 'High'}
                                       </small>}

@@ -201,16 +201,19 @@ describe('simplified ESP32 history', () => {
     })
   })
 
-  it('marks device-reported pH as unverified in the combined table', async () => {
+  it('labels device-calibrated pH and TDS in the combined table', async () => {
     vi.mocked(searchEsp32Telemetry).mockResolvedValue({
-      items: [{ ...ITEM, packet: { ...ITEM.packet, ph_calibrated: true, ph: 7.1 } }],
+      items: [{ ...ITEM, packet: { ...ITEM.packet,
+        ph_calibrated: true, ph: 7.1, tds_calibrated: true, tds_ppm: 225 } }],
       total: 1, limit: 25, offset: 0,
     })
     mount()
     expect(await screen.findByText('7.10 pH')).toBeInTheDocument()
+    expect(screen.getByText('225 ppm')).toBeInTheDocument()
     expect(screen.getByText('7.10 pH').closest('td')).toHaveAttribute(
-      'title', 'Device reported — not independently verified',
+      'title', 'Calibrated (ESP32)',
     )
+    expect(screen.getAllByText('Calibrated (ESP32)')).toHaveLength(2)
     expect(screen.getByRole('columnheader', { name: 'pH (device reported)' }))
       .toBeInTheDocument()
   })
@@ -263,6 +266,7 @@ describe('simplified ESP32 history', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Search readings' }))
     expect(await screen.findByText('6.20 pH')).toBeInTheDocument()
     expect(screen.getByText('6.20 pH').closest('td')).toHaveAttribute('data-alert', 'low')
+    expect(screen.getByRole('cell', { name: 'Calibrated (ESP32)' })).toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Water temperature' })).not.toBeInTheDocument()
   })
 
