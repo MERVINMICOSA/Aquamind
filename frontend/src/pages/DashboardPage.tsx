@@ -593,9 +593,8 @@ export function DashboardPage() {
                 ) && (
                   <p className="page-description">
                     Some measurements come directly from saved ESP32 USB packets.
-                    These archive values are display-only, not independently
-                    verified calibration records. Device-calibrated pH/TDS
-                    measurements are labeled as device-reported.
+                    Calibrated (ESP32) means the firmware reports pH/TDS
+                    calibration; separate probe verification is not implied.
                   </p>
                 )}
                 <div className="sensor-telemetry__heading">
