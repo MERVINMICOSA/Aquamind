@@ -185,8 +185,10 @@ async def test_usb_worker_reads_packet_after_serial_reconnect(
     client: AsyncClient, test_session_factory,
 ):
     import asyncio
+    import threading
     import serial
 
+    final_chunk_read = threading.Event()
     system = await client.post(
         "/api/v1/systems",
         json={"name": "USB reconnect test", "timezone": "UTC", "is_active": True},
@@ -204,7 +206,10 @@ async def test_usb_worker_reads_packet_after_serial_reconnect(
             self.closed = False
 
         def read(self, _size):
-            return self.chunks.pop(0) if self.chunks else b""
+            chunk = self.chunks.pop(0) if self.chunks else b""
+            if chunk == b"\\n":
+                final_chunk_read.set()
+            return chunk
 
         def close(self):
             self.closed = True
@@ -231,21 +236,24 @@ async def test_usb_worker_reads_packet_after_serial_reconnect(
     )
     await worker.start()
     try:
-        for _ in range(100):
-            await asyncio.sleep(0.02)
-            async with test_session_factory() as session:
-                from sqlalchemy import select
-                from app.models.esp32_telemetry import Esp32Telemetry
-
-                records = (
-                    await session.execute(select(Esp32Telemetry))
-                ).scalars().all()
-            if records:
-                break
-        assert len(records) == 1
-        assert records[0].packet["water_temp_c"] == 27.56
-        assert len(opens) == 2
+        # The test uses an in-memory SQLite StaticPool (one shared connection).
+        # Polling it concurrently with the worker's transaction can roll back
+        # that transaction. Observe USB consumption, stop the worker (which
+        # waits for its in-flight persistence), then query the archived row.
+        assert await asyncio.wait_for(
+            asyncio.to_thread(final_chunk_read.wait), timeout=3.0,
+        )
     finally:
         await worker.stop()
 
+    async with test_session_factory() as session:
+        from sqlalchemy import select
+        from app.models.esp32_telemetry import Esp32Telemetry
+
+        records = (
+            await session.execute(select(Esp32Telemetry))
+        ).scalars().all()
+    assert len(records) == 1
+    assert records[0].packet["water_temp_c"] == 27.56
+    assert len(opens) == 2
     assert port.closed
