@@ -124,6 +124,7 @@ describe(
           of [
             'Dashboard',
             'Sensors',
+            'ESP32 Telemetry',
             'History',
             'Water Flow',
             'Settings',
