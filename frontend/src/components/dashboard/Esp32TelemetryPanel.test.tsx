@@ -66,6 +66,17 @@ describe('ESP32 telemetry dashboard panel', () => {
     expect(listEsp32Telemetry).toHaveBeenCalledWith('system-1')
   })
 
+  it('shows ESP32 calibration in saved packet status without claiming separate verification', async () => {
+    vi.mocked(listEsp32Telemetry).mockResolvedValue([{
+      id: 'calibrated-packet', system_id: 'system-1',
+      received_at: '2026-11-03T00:00:00Z',
+      packet: { ...packet, ph_calibrated: true, ph: 7.1,
+        tds_calibrated: true, tds_ppm: 225 },
+    }])
+    render(<Esp32TelemetryPanel systemId="system-1" />)
+    expect((await screen.findAllByText('Calibrated (ESP32)'))).toHaveLength(2)
+  })
+
   it('shows the latest USB reading even when no historical packet is saved', async () => {
     vi.mocked(listEsp32Telemetry).mockResolvedValue([])
     vi.mocked(getLatestEsp32Telemetry).mockResolvedValue({
