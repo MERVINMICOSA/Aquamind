@@ -20,6 +20,19 @@ export function philippineDayEnd(day: string): string | undefined {
   return start ? new Date(Date.parse(start) + 86400000).toISOString() : undefined
 }
 
+/** YYYY-MM-DD in Philippine Standard Time, independent of the browser's timezone. */
+export function philippineDateStamp(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  const value = (type: 'year' | 'month' | 'day') =>
+    parts.find(part => part.type === type)?.value ?? ''
+  return `${value('year')}-${value('month')}-${value('day')}`
+}
+
 export function philippineIso(value: string): string {
   const ms = Date.parse(value)
   if (!Number.isFinite(ms)) return ''
