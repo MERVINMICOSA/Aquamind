@@ -208,7 +208,9 @@ describe('simplified ESP32 history', () => {
     })
     mount()
     expect(await screen.findByText('7.10 pH')).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('not independently')
+    expect(screen.getByText('7.10 pH').closest('td')).toHaveAttribute(
+      'title', 'Device reported — not independently verified',
+    )
     expect(screen.getByRole('columnheader', { name: 'pH (device reported)' }))
       .toBeInTheDocument()
   })

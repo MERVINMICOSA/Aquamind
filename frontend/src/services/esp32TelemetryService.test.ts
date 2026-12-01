@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apiRequest } from './apiClient'
-import { getEsp32CaptureSettings, updateEsp32CaptureSettings, getLatestEsp32Telemetry, listEsp32Telemetry, searchEsp32Telemetry } from './esp32TelemetryService'
+import { getEsp32CaptureSettings, updateEsp32CaptureSettings, getLatestEsp32Telemetry, listEsp32Telemetry, searchEsp32Telemetry, getEsp32HistoryWarningSummary } from './esp32TelemetryService'
 
 vi.mock('./apiClient', () => ({ apiRequest: vi.fn() }))
 
@@ -25,6 +25,17 @@ describe('ESP32 telemetry API', () => {
     expect(params.has('min_value')).toBe(false)
     expect(params.has('max_value')).toBe(false)
     expect(params.get('offset')).toBe('25')
+  })
+
+  it('loads full-history warning counts without requiring an in-browser scan', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({
+      total_packets: 20, warning_packets: 4, threshold_packets: 3, fault_packets: 2,
+    })
+    const result = await getEsp32HistoryWarningSummary('system / one')
+    expect(apiRequest).toHaveBeenCalledWith(
+      'esp32/telemetry/warnings/summary?system_id=system%20%2F%20one',
+    )
+    expect(result.warning_packets).toBe(4)
   })
 
   it('requests bounded history scoped to the selected system', async () => {

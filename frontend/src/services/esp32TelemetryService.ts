@@ -61,6 +61,23 @@ export function searchEsp32Telemetry(
 }
 
 
+/** One saved packet counts once, even if multiple History cells are red. */
+export interface Esp32HistoryWarningSummary {
+  total_packets: number
+  warning_packets: number
+  threshold_packets: number
+  fault_packets: number
+}
+
+export function getEsp32HistoryWarningSummary(
+  systemId: string,
+): Promise<Esp32HistoryWarningSummary> {
+  return apiRequest<Esp32HistoryWarningSummary>(
+    `esp32/telemetry/warnings/summary?system_id=${encodeURIComponent(systemId)}`,
+  )
+}
+
+
 /** Most recent USB packet, independent of how often history is saved. */
 export function getLatestEsp32Telemetry(systemId: string): Promise<Esp32Telemetry | null> {
   return apiRequest<Esp32Telemetry | null>(

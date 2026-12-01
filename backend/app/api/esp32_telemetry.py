@@ -10,7 +10,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, get_db_session, require_admin
@@ -18,7 +18,7 @@ from app.models.esp32_capture import Esp32CaptureState
 from app.models.esp32_telemetry import Esp32Telemetry
 from app.models.system import AquaponicsSystem
 from app.schemas.esp32_telemetry import (
-    Esp32TelemetryResponse, Esp32TelemetrySearchResponse,
+    Esp32TelemetryResponse, Esp32TelemetrySearchResponse, Esp32HistoryWarningSummary,
     Esp32CaptureUpdate, Esp32CaptureResponse,
 )
 
@@ -182,6 +182,74 @@ async def search_esp32_telemetry(
         "offset": offset,
     }
 
+
+
+@router.get(
+    "/telemetry/warnings/summary",
+    response_model=Esp32HistoryWarningSummary,
+)
+async def summarize_history_warnings(
+    system_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+) -> dict:
+    """Count saved packets with at least one red History cell, not alert rows.
+
+    This applies the History page's advisory pH (6.5-7.5), TDS (>1000 ppm)
+    and water level (<75%) limits, plus ESP32 sensor-read faults. One saved
+    packet is counted once even if several fields are flagged. No records
+    are created, changed, or reclassified.
+    """
+    await _check_system(session, system_id)
+    packet = Esp32Telemetry.packet
+
+    def raw_status(sensor: str):
+        return packet["raw_readings"][sensor]["status"].as_string()
+
+    def raw_usable(sensor: str):
+        value = raw_status(sensor)
+        return or_(value.is_(None), value == "ok")
+
+    def raw_fault(sensor: str):
+        value = raw_status(sensor)
+        return and_(value.is_not(None), value.notin_(("ok", "not_configured")))
+
+    threshold_flag = or_(
+        and_(
+            raw_usable("ultrasonic"),
+            packet["water_level_pct"].as_float() < 75,
+        ),
+        and_(
+            raw_usable("ph"),
+            packet["ph_calibrated"].as_boolean().is_(True),
+            or_(packet["ph"].as_float() < 6.5, packet["ph"].as_float() > 7.5),
+        ),
+        and_(
+            raw_usable("tds"),
+            packet["tds_calibrated"].as_boolean().is_(True),
+            packet["tds_ppm"].as_float() > 1000,
+        ),
+    )
+    fault_flag = or_(*(
+        raw_fault(sensor)
+        for sensor in (
+            "water_temperature", "air_temperature", "humidity",
+            "ultrasonic", "ph", "tds",
+        )
+    ))
+    counts = (await session.execute(
+        select(
+            func.count().label("total_packets"),
+            func.count().filter(or_(threshold_flag, fault_flag)).label("warning_packets"),
+            func.count().filter(threshold_flag).label("threshold_packets"),
+            func.count().filter(fault_flag).label("fault_packets"),
+        ).where(Esp32Telemetry.system_id == system_id)
+    )).one()
+    return {
+        "total_packets": counts.total_packets,
+        "warning_packets": counts.warning_packets,
+        "threshold_packets": counts.threshold_packets,
+        "fault_packets": counts.fault_packets,
+    }
 
 
 @router.get(

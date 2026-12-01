@@ -14,6 +14,7 @@ import {
 import {
   useDashboardOverview,
 } from '../hooks/useDashboardOverview'
+import { useHistoryWarningSummary } from '../hooks/useHistoryWarningSummary'
 
 import {
   getTelemetryTimeliness,
@@ -135,6 +136,8 @@ function formatTimeliness(
 export function DashboardPage() {
   const liveDashboard =
     useDashboardOverview()
+  const { summary: historyWarningSummary, status: historyWarningStatus } =
+    useHistoryWarningSummary(liveDashboard.selectedSystemId)
 
   const [previewRequested, setPreviewRequested] = useState(false)
 
@@ -536,21 +539,27 @@ export function DashboardPage() {
                     </div>
 
                     <div>
-                      <dt>
-                        Alert records
+                      <dt title="Saved ESP32 packets with out-of-range readings or device-reported sensor read faults">
+                        History warnings
                       </dt>
 
                       <dd>
                         <strong>
-                          {
-                            dashboard
-                              .alerts
-                              .length
-                          }
+                          {demoPreview
+                            ? '—'
+                            : historyWarningStatus === 'ready' && historyWarningSummary
+                              ? historyWarningSummary.warning_packets.toLocaleString()
+                              : '—'}
                         </strong>
 
                         <span>
-                          for this system
+                          {demoPreview
+                            ? 'not counted in demo preview'
+                            : historyWarningStatus === 'ready' && historyWarningSummary
+                              ? `of ${historyWarningSummary.total_packets.toLocaleString()} saved packets`
+                              : historyWarningStatus === 'error'
+                                ? 'Unable to check saved history'
+                                : 'Checking saved history...'}
                         </span>
                       </dd>
                     </div>
