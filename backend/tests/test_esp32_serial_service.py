@@ -207,7 +207,7 @@ async def test_usb_worker_reads_packet_after_serial_reconnect(
 
         def read(self, _size):
             chunk = self.chunks.pop(0) if self.chunks else b""
-            if chunk == b"\\n":
+            if chunk and not self.chunks:
                 final_chunk_read.set()
             return chunk
 
