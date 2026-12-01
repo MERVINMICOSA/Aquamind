@@ -1,6 +1,6 @@
 import type { Esp32Telemetry, Esp32RawReadings } from '../types/esp32Telemetry'
 import type { Esp32HistoryField } from '../services/esp32TelemetryService'
-import { historyTime, philippineIso } from './esp32HistoryTime'
+import { historyTime, philippineDateStamp, philippineIso } from './esp32HistoryTime'
 
 type Field = Exclude<Esp32HistoryField, 'all'>
 
@@ -64,7 +64,7 @@ export function downloadEsp32HistoryCsv(items: Esp32Telemetry[], field: Esp32His
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `aquamind-esp32-${field}-${new Date().toISOString().slice(0, 10)}.csv`
+  link.download = `aquamind-esp32-${field}-${philippineDateStamp()}.csv`
   document.body.append(link)
   try {
     link.click()
