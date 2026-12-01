@@ -14,6 +14,8 @@ export const ESP32_ARCHIVE_PREFIX = 'esp32-archive:'
 
 const FIELD_SPECS = [
   { field: 'water_temp_c', name: 'Water temperature', sensorType: 'water_temperature', measurementType: 'temperature', unit: '°C', rawKey: 'water_temperature' },
+  { field: 'ph', name: 'pH', sensorType: 'ph', measurementType: 'ph', unit: 'pH', rawKey: 'ph' },
+  { field: 'tds_ppm', name: 'TDS', sensorType: 'tds', measurementType: 'tds', unit: 'ppm', rawKey: 'tds' },
   { field: 'water_level_pct', name: 'Water level', sensorType: 'water_level', measurementType: 'level', unit: '%', rawKey: 'ultrasonic' },
   { field: 'water_height_cm', name: 'Water height', sensorType: 'water_level', measurementType: 'level', unit: 'cm', rawKey: 'ultrasonic' },
   { field: 'distance_cm', name: 'Ultrasonic distance', sensorType: 'water_level', measurementType: 'level', unit: 'cm', rawKey: 'ultrasonic' },
@@ -23,10 +25,14 @@ const FIELD_SPECS = [
 
 type ArchivedField = typeof FIELD_SPECS[number]['field']
 
-/** pH and TDS are deliberately excluded until server-verified calibration. */
+/** Archive cards never imply independent verification of pH/TDS accuracy. */
 function usableValue(packet: Esp32SensorPacket, field: ArchivedField): number | null {
   const spec = FIELD_SPECS.find(item => item.field === field)
   if (!spec) return null
+  // ESP32 flags qualify a *device-calibrated numeric reading*, not a
+  // separately verified registered sensor calibration.
+  if (field === 'ph' && !packet.ph_calibrated) return null
+  if (field === 'tds_ppm' && !packet.tds_calibrated) return null
   const value = packet[field]
   if (value === null || !Number.isFinite(value)) return null
   const diagnostic = packet.raw_readings?.[spec.rawKey as keyof Esp32RawReadings]
@@ -68,7 +74,8 @@ export function archivedTrendReadings(
       recorded_at: item.received_at,
       value_numeric: value,
       unit: spec.unit,
-      quality_status: 'good',
+      quality_status: requested.field === 'ph' || requested.field === 'tds_ppm'
+        ? 'device-reported' : 'good',
       source: 'hardware',
       sequence_number: item.packet.sequence,
       created_at: item.received_at,
@@ -95,7 +102,6 @@ export function mergeDashboardEsp32Archive(
 
   for (const spec of FIELD_SPECS) {
     const value = usableValue(latest.packet, spec.field)
-    if (value === null) continue
 
     const expectedHardwareId = `${latest.packet.device_id}:${spec.field}`
     const registered = sensors.find(sensor => sensor.hardware_identifier === expectedHardwareId)
@@ -109,11 +115,8 @@ export function mergeDashboardEsp32Archive(
     )) continue
 
     const sensorId = registered?.id ?? archiveSensorId(systemId, spec.field)
-    const existingReading = latestReadings.find(reading => reading.sensor_id === sensorId)
-    if (existingReading && Date.parse(existingReading.recorded_at) >= Date.parse(latest.received_at)) {
-      continue
-    }
-
+    // Add a display-only card even when no usable measurement was reported.
+    // The empty card will show 'No reading yet' rather than disappearing.
     if (!registered) {
       const sensor: DashboardSensor = {
         id: sensorId,
@@ -135,13 +138,20 @@ export function mergeDashboardEsp32Archive(
       sensors.push(sensor)
     }
 
+    if (value === null) continue
+    const existingReading = latestReadings.find(reading => reading.sensor_id === sensorId)
+    if (existingReading && Date.parse(existingReading.recorded_at) >= Date.parse(latest.received_at)) {
+      continue
+    }
+
     const archivedReading: DashboardSensorReading = {
       id: `${sensorId}:${latest.id}`,
       sensor_id: sensorId,
       recorded_at: latest.received_at,
       value_numeric: value,
       unit: spec.unit,
-      quality_status: 'good',
+      quality_status: spec.field === 'ph' || spec.field === 'tds_ppm'
+        ? 'device-reported' : 'good',
       source: 'hardware',
       sequence_number: latest.packet.sequence,
       created_at: latest.received_at,
