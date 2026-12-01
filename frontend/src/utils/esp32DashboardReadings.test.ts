@@ -48,7 +48,8 @@ describe('ESP32 archive-derived dashboard data', () => {
   it('fills main dashboard cards from PostgreSQL packet archive without sensor registrations', () => {
     const data = mergeDashboardEsp32Archive(empty, [packet], 'system-a')
     expect(data.sensors.map(s => s.name)).toEqual([
-      'Water temperature', 'Air temperature', 'Humidity',
+      'Water temperature', 'pH', 'TDS', 'Water level', 'Water height',
+      'Ultrasonic distance', 'Air temperature', 'Humidity',
     ])
     expect(data.latestReadings.map(r => r.value_numeric)).toEqual([27.56, 27.67, 84.6])
     expect(data.latestReadings.every(r => r.source === 'hardware')).toBe(true)
@@ -62,7 +63,7 @@ describe('ESP32 archive-derived dashboard data', () => {
     expect(mergeDashboardEsp32Archive(empty, [packet], 'system-b')).toEqual(empty)
   })
 
-  it('rejects unverified pH and TDS even if the device claims calibration', () => {
+  it('displays device-calibrated pH and TDS separately from independent verification', () => {
     const claimed: Esp32Telemetry = {
       ...packet,
       packet: {
@@ -72,9 +73,40 @@ describe('ESP32 archive-derived dashboard data', () => {
       },
     }
     const data = mergeDashboardEsp32Archive(empty, [claimed], 'system-a')
-    expect(data.sensors.map(s => s.sensor_type)).not.toContain('ph')
-    expect(data.sensors.map(s => s.sensor_type)).not.toContain('tds')
-    expect(data.latestReadings).toHaveLength(3)
+    expect(data.sensors.map(s => s.sensor_type)).toContain('ph')
+    expect(data.sensors.map(s => s.sensor_type)).toContain('tds')
+    expect(data.sensors).toHaveLength(8)
+    expect(data.latestReadings).toHaveLength(5)
+    expect(data.latestReadings.find(r => r.unit === 'pH')).toMatchObject({
+      value_numeric: 7.1, quality_status: 'device-reported',
+    })
+    expect(data.latestReadings.find(r => r.unit === 'ppm')).toMatchObject({
+      value_numeric: 1000, quality_status: 'device-reported',
+    })
+    expect(data.sensors.find(s => s.sensor_type === 'ph')?.calibration_status).toBe('pending')
+    expect(data.sensors.find(s => s.sensor_type === 'tds')?.calibration_status).toBe('pending')
+  })
+
+  it('does not show uncalibrated estimates or failed raw pH/TDS reads as values', () => {
+    const faulty: Esp32Telemetry = {
+      ...packet,
+      packet: {
+        ...packet.packet,
+        ph_calibrated: true, ph: 7.25,
+        tds_calibrated: true, tds_ppm: 240,
+        raw_readings: {
+          ph: { status: 'read_error', error_code: 'adc_unavailable' },
+          tds: { status: 'ok', value: 220, unit: 'adc_count' },
+        },
+      },
+    }
+    const data = mergeDashboardEsp32Archive(empty, [faulty], 'system-a')
+    expect(data.sensors).toHaveLength(8)
+    expect(data.latestReadings.find(r => r.unit === 'pH')).toBeUndefined()
+    expect(data.latestReadings.find(r => r.unit === 'ppm')?.value_numeric).toBe(240)
+    expect(archivedTrendReadings([faulty], archiveSensorId('system-a', 'ph'))).toEqual([])
+    expect(archivedTrendReadings([faulty], archiveSensorId('system-a', 'tds_ppm'))[0]?.quality_status)
+      .toBe('device-reported')
   })
 
   it('never promotes explicit failed device reads or null fields, but accepts zero', () => {
@@ -89,7 +121,8 @@ describe('ESP32 archive-derived dashboard data', () => {
       },
     }
     const data = mergeDashboardEsp32Archive(empty, [faulty], 'system-a')
-    expect(data.sensors.map(s => s.name)).toEqual(['Air temperature', 'Humidity'])
+    expect(data.sensors).toHaveLength(8)
+    expect(data.latestReadings.map(r => r.value_numeric)).toEqual([27.67, 0])
     expect(data.latestReadings.find(r => r.unit === '%')?.value_numeric).toBe(0)
   })
 
@@ -106,6 +139,7 @@ describe('ESP32 archive-derived dashboard data', () => {
     }
     const data = mergeDashboardEsp32Archive(empty, [older, newest], 'system-a')
     expect(data.latestReadings).toEqual([])
+    expect(data.sensors).toHaveLength(8)
   })
 
   it('uses a matching registered physical sensor without making a second virtual card', () => {
@@ -114,7 +148,7 @@ describe('ESP32 archive-derived dashboard data', () => {
       ...empty,
       sensors: [existing],
     }, [packet], 'system-a')
-    expect(data.sensors).toHaveLength(3)
+    expect(data.sensors).toHaveLength(8)
     expect(data.latestReadings.find(r => r.sensor_id === existing.id)?.value_numeric).toBe(27.56)
     expect(data.sensors.filter(s => s.sensor_type === 'water_temperature')).toHaveLength(1)
   })
