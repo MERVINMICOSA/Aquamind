@@ -42,6 +42,11 @@ const navigationItems:
       icon: 'sensors',
     },
     {
+      label: 'ESP32 Telemetry',
+      path: '/esp32-telemetry',
+      icon: 'sensors',
+    },
+    {
       label: 'History',
       path: '/history',
       icon: 'sensors',
