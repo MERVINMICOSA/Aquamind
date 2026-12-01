@@ -19,6 +19,7 @@ import {
 import {
   useDashboardSensorTrend,
 } from '../hooks/useDashboardSensorTrend'
+import { useHistoryWarningSummary } from '../hooks/useHistoryWarningSummary'
 
 
 import {
@@ -41,6 +42,10 @@ vi.mock(
       vi.fn(),
   }),
 )
+
+vi.mock('../hooks/useHistoryWarningSummary', () => ({
+  useHistoryWarningSummary: vi.fn(),
+}))
 
 
 vi.mock(
@@ -115,6 +120,15 @@ describe(
   () => {
     beforeEach(() => {
       vi.clearAllMocks()
+      vi.mocked(useHistoryWarningSummary).mockReturnValue({
+        status: 'ready',
+        summary: {
+          total_packets: 10,
+          warning_packets: 3,
+          threshold_packets: 2,
+          fault_packets: 1,
+        },
+      })
 
       vi.mocked(
         useDashboardSensorTrend,
@@ -269,7 +283,7 @@ describe(
 
         expect(
           screen.getByText(
-            'Alert records',
+            'History warnings',
             {
               selector: 'dt',
             },
@@ -285,7 +299,7 @@ describe(
 
         expect(
           screen.getByText(
-            'for this system',
+            'of 10 saved packets',
           ),
         ).toBeInTheDocument()
       },
@@ -484,6 +498,24 @@ describe(
         ).toBeInTheDocument()
       },
     )
+
+    it('does not confuse a failed history count with zero warnings', () => {
+      vi.mocked(useHistoryWarningSummary).mockReturnValue({
+        status: 'error',
+        summary: null,
+      })
+      vi.mocked(useDashboardOverview).mockReturnValue({
+        systems: [SYSTEM], selectedSystem: SYSTEM, selectedSystemId: 'system-1',
+        sensors: [WATER_TEMPERATURE_SENSOR],
+        actuators: [], alerts: [], latestReadings: [],
+        systemsStatus: 'ready', overviewStatus: 'ready',
+        errorMessage: null, selectSystem: vi.fn(),
+      })
+      render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+      expect(screen.getByText('Unable to check saved history')).toBeInTheDocument()
+      expect(screen.getByText('History warnings')).toBeInTheDocument()
+      expect(screen.queryByText('of 10 saved packets')).not.toBeInTheDocument()
+    })
 
     it('does not embed the detailed ESP32 telemetry panel on the main dashboard', () => {
       vi.mocked(useDashboardOverview).mockReturnValue({
