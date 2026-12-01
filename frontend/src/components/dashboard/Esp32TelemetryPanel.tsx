@@ -446,13 +446,7 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
         {successfulSource && readings.length === 0 && (
           <p>No saved sensor values yet. Check that the selected system is receiving ESP32 packets or registered sensor readings.</p>
         )}
-        <p className="data-note">
-          Active means a recent usable measurement, not proof of probe accuracy.
-          The pH and TDS cards use ESP32-reported calibrated values only; unverified
-          estimates are not displayed as measurements. Water height and water level
-          are calculated from the ultrasonic sensor, not separate probes.
-          Missing values remain visible as unavailable, not as zero.
-        </p>
+        
       </section>
     )
   }
@@ -522,18 +516,12 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
               TDS voltage: {numeric(packet.tds_voltage_v, ' V', 3)} · Unverified estimate:
               {' '}{numeric(packet.tds_unverified_ppm, ' ppm', 0)} (not calibrated)
             </p>
-            <p>
-              These estimates are stored for troubleshooting only. They are not used
-              for water-quality alerts or automatic actuator control.
-            </p>
+           
           </div>
 
           <div className="esp32-telemetry__diagnostics">
             <h3>Raw USB readings and sensor status</h3>
-            <p>
-              Status is reported by ESP32 firmware, never inferred from a null measurement.
-              Uncalibrated pH/TDS values can be null even when their raw sensors work.
-            </p>
+            
             {packet.raw_readings ? (
               <div className="esp32-telemetry__history">
                 <table>
