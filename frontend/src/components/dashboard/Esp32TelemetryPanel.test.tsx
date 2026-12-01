@@ -59,8 +59,8 @@ describe('ESP32 telemetry dashboard panel', () => {
 
     expect(await screen.findByText('27.56 °C')).toBeInTheDocument()
     expect(screen.getAllByText('Not calibrated')).toHaveLength(2)
-    expect(screen.getByText(/17\.45 \(not a valid calibrated pH reading\)/)).toBeInTheDocument()
-    expect(screen.getByText(/1249 ppm \(not calibrated\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/17\.45 \(not a valid calibrated pH reading\)/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/1249 ppm \(not calibrated\)/)).not.toBeInTheDocument()
     expect(screen.getAllByText('No reading').length).toBeGreaterThanOrEqual(3)
     expect(screen.getByRole('columnheader', { name: 'Sequence' })).toBeInTheDocument()
     expect(listEsp32Telemetry).toHaveBeenCalledWith('system-1')
@@ -78,7 +78,7 @@ describe('ESP32 telemetry dashboard panel', () => {
     expect(getLatestEsp32Telemetry).toHaveBeenCalledWith('system-1')
   })
 
-  it('shows device-reported raw values and faults, including real zero counts', async () => {
+  it('does not expose raw values or faults in the simplified device diagnostics panel', async () => {
     vi.mocked(listEsp32Telemetry).mockResolvedValue([{
       id: 'row-raw', system_id: 'system-1',
       received_at: '2026-11-03T00:00:00Z',
@@ -94,14 +94,12 @@ describe('ESP32 telemetry dashboard panel', () => {
     }])
 
     render(<Esp32TelemetryPanel systemId="system-1" />)
-    expect(await screen.findByText('Raw USB readings and sensor status')).toBeInTheDocument()
-    expect(screen.getAllByText('0 ADC counts').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('2145 ADC counts').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('echo_timeout')).toBeInTheDocument()
-    expect(screen.getByText('ds18b20_disconnected')).toBeInTheDocument()
-    expect(screen.getByText('Disconnected')).toBeInTheDocument()
-    expect(screen.getAllByText('Timeout').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('Not reported').length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByText('ESP32 sensor readings')).toBeInTheDocument()
+    expect(screen.queryByText('Raw USB readings and sensor status')).not.toBeInTheDocument()
+    expect(screen.queryByText('0 ADC counts')).not.toBeInTheDocument()
+    expect(screen.queryByText('2145 ADC counts')).not.toBeInTheDocument()
+    expect(screen.queryByText('echo_timeout')).not.toBeInTheDocument()
+    expect(screen.queryByText('ds18b20_disconnected')).not.toBeInTheDocument()
   })
 
   it('hides the obsolete water probes even when old packets contain them', async () => {
@@ -119,7 +117,8 @@ describe('ESP32 telemetry dashboard panel', () => {
       },
     }])
     render(<Esp32TelemetryPanel systemId="system-1" />)
-    expect(await screen.findByText('Raw USB readings and sensor status')).toBeInTheDocument()
+    expect(await screen.findByText('ESP32 sensor readings')).toBeInTheDocument()
+    expect(screen.queryByText('Raw USB readings and sensor status')).not.toBeInTheDocument()
     expect(screen.queryByText('Reservoir water')).not.toBeInTheDocument()
     expect(screen.queryByText('Second raft water')).not.toBeInTheDocument()
     expect(screen.queryByText('Reservoir presence probe')).not.toBeInTheDocument()
