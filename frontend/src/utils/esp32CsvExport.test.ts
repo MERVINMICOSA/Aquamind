@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Esp32Telemetry } from '../types/esp32Telemetry'
-import { buildEsp32HistoryCsv } from './esp32CsvExport'
+import { buildEsp32HistoryCsv, downloadEsp32HistoryCsv } from './esp32CsvExport'
+import { philippineDateStamp } from './esp32HistoryTime'
 
 const item: Esp32Telemetry = {
   id: 'packet-one', system_id: 'system-1', received_at: '2026-11-22T10:00:00Z',
@@ -17,7 +18,38 @@ const item: Esp32Telemetry = {
   },
 }
 
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
 describe('ESP32 history CSV export', () => {
+  it('formats the filename date using Philippine time, including the UTC day boundary', () => {
+    expect(philippineDateStamp(new Date('2026-12-01T15:59:59Z'))).toBe('2026-12-01')
+    expect(philippineDateStamp(new Date('2026-12-01T16:00:00Z'))).toBe('2026-12-02')
+    expect(philippineDateStamp(new Date('2026-12-02T15:59:59Z'))).toBe('2026-12-02')
+  })
+
+  it('downloads with the Philippine date while retaining the original UTC receipt data', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T21:17:00Z'))
+    const createObjectURL = vi.fn(() => 'blob:aquamind-test')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const downloads: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download)
+    })
+
+    downloadEsp32HistoryCsv([item], 'all')
+
+    expect(downloads).toEqual(['aquamind-esp32-all-2026-12-02.csv'])
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:aquamind-test')
+    expect(buildEsp32HistoryCsv([item], 'all')).toContain('"2026-11-22T10:00:00Z"')
+  })
+
   it('exports all measurements, missing calibration, and raw read failures', () => {
     const csv = buildEsp32HistoryCsv([item], 'all')
     expect(csv).toContain('"Water temperature (C)"')
