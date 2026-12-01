@@ -149,6 +149,15 @@ class Esp32TelemetrySearchResponse(BaseModel):
     offset: int = Field(ge=0)
 
 
+class Esp32HistoryWarningSummary(BaseModel):
+    """Read-only count of distinct saved packets flagged by History warnings."""
+
+    total_packets: int = Field(ge=0)
+    warning_packets: int = Field(ge=0)
+    threshold_packets: int = Field(ge=0)
+    fault_packets: int = Field(ge=0)
+
+
 class Esp32CaptureUpdate(BaseModel):
     mode: Literal["live", "timed"]
     interval_minutes: int = Field(default=5, ge=1, le=1440)
