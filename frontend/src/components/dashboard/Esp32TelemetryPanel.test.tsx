@@ -236,6 +236,70 @@ describe('ESP32 telemetry dashboard panel', () => {
     expect(screen.queryByText('Not calibrated')).not.toBeInTheDocument()
   })
 
+  it('shows pH and TDS along with all six other AquaMind measurements', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T00:00:05Z'))
+    vi.mocked(listEsp32Telemetry).mockResolvedValue([{
+      id: 'row-all-sensors', system_id: 'system-1',
+      received_at: '2026-11-03T00:00:00Z',
+      packet: {
+        ...packet, ph_calibrated: true, ph: 7.21,
+        tds_calibrated: true, tds_ppm: 235,
+        distance_cm: 12.3, water_height_cm: 29.7,
+        water_level_pct: 92.8,
+      },
+    }])
+
+    const { container } = render(<Esp32TelemetryPanel systemId="system-1" mode="simple" />)
+    expect(await screen.findByText('7.21 pH')).toBeInTheDocument()
+    expect(screen.getByText('235 ppm')).toBeInTheDocument()
+    expect(screen.getByText('12.30 cm')).toBeInTheDocument()
+    expect(screen.getByText('29.70 cm')).toBeInTheDocument()
+    expect(screen.getByText('92.8 %')).toBeInTheDocument()
+    expect(screen.getByText('27.56 °C')).toBeInTheDocument()
+    expect(screen.getByText('27.67 °C')).toBeInTheDocument()
+    expect(screen.getByText('84.6 %')).toBeInTheDocument()
+    expect(container.querySelectorAll('.esp32-telemetry__metric')).toHaveLength(8)
+    expect(screen.getAllByText('Active')).toHaveLength(8)
+  })
+
+  it('keeps missing pH/TDS and derived ultrasonic measurements visible without claiming calibration', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T00:00:05Z'))
+    vi.mocked(listEsp32Telemetry).mockResolvedValue([{
+      id: 'row-missing-sensors', system_id: 'system-1',
+      received_at: '2026-11-03T00:00:00Z',
+      packet: {
+        ...packet,
+        raw_readings: {
+          tds: { status: 'read_error' as const, error_code: 'adc_unavailable' },
+        },
+      },
+    }])
+    const { container } = render(<Esp32TelemetryPanel systemId="system-1" mode="simple" />)
+    expect(await screen.findByText('Water temperature')).toBeInTheDocument()
+    expect(container.querySelectorAll('.esp32-telemetry__metric')).toHaveLength(8)
+
+    const phCard = screen.getByText('pH').closest('article')
+    const tdsCard = screen.getByText('TDS').closest('article')
+    expect(phCard).toHaveTextContent('No reading')
+    expect(phCard).toHaveTextContent('Unavailable')
+    expect(tdsCard).toHaveTextContent('No reading')
+    expect(tdsCard).toHaveTextContent('Read failure')
+    expect(screen.getByText('Water height').closest('article')).toHaveTextContent('No reading')
+    expect(screen.getByText('Water level').closest('article')).toHaveTextContent('No reading')
+    expect(screen.queryByText('17.45 pH')).not.toBeInTheDocument()
+    expect(screen.queryByText('1249 ppm')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Active')).toHaveLength(3)
+  })
+
+  it('shows all expected sensors even when no packet or registered reading exists', async () => {
+    vi.mocked(listEsp32Telemetry).mockResolvedValue([])
+    const { container } = render(<Esp32TelemetryPanel systemId="system-1" mode="simple" />)
+    expect(await screen.findByText('No saved sensor values yet. Check that the selected system is receiving ESP32 packets or registered sensor readings.')).toBeInTheDocument()
+    expect(container.querySelectorAll('.esp32-telemetry__metric')).toHaveLength(8)
+    expect(screen.getAllByText('No reading')).toHaveLength(8)
+    expect(screen.queryByText('Active')).not.toBeInTheDocument()
+  })
+
   it('does not show old packet readings as active', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T00:02:00Z'))
     vi.mocked(listEsp32Telemetry).mockResolvedValue([{
