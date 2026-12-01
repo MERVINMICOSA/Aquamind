@@ -514,8 +514,8 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
                     <td>{item.packet.device_id}</td>
                     <td>{item.packet.sequence}</td>
                     <td>{numeric(item.packet.water_temp_c, '', 2)}</td>
-                    <td>{item.packet.ph_calibrated ? 'Calibrated' : 'Unverified'}</td>
-                    <td>{item.packet.tds_calibrated ? 'Calibrated' : 'Unverified'}</td>
+                    <td>{item.packet.ph_calibrated ? 'Calibrated (ESP32)' : 'Not calibrated'}</td>
+                    <td>{item.packet.tds_calibrated ? 'Calibrated (ESP32)' : 'Not calibrated'}</td>
                     <td>{rawValue(item.packet.raw_readings?.ph)}</td>
                     <td>{rawValue(item.packet.raw_readings?.tds)}</td>
                     <td>{rawStatus(item.packet.raw_readings?.ultrasonic)}</td>
