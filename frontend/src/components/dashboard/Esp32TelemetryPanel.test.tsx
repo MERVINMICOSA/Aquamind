@@ -96,8 +96,9 @@ describe('ESP32 telemetry dashboard panel', () => {
     render(<Esp32TelemetryPanel systemId="system-1" />)
     expect(await screen.findByText('ESP32 sensor readings')).toBeInTheDocument()
     expect(screen.queryByText('Raw USB readings and sensor status')).not.toBeInTheDocument()
-    expect(screen.queryByText('0 ADC counts')).not.toBeInTheDocument()
-    expect(screen.queryByText('2145 ADC counts')).not.toBeInTheDocument()
+    // The historical packet table still includes archived raw counts.
+    expect(screen.getAllByText('0 ADC counts').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('2145 ADC counts').length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText('echo_timeout')).not.toBeInTheDocument()
     expect(screen.queryByText('ds18b20_disconnected')).not.toBeInTheDocument()
   })
