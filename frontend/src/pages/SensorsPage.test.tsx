@@ -44,7 +44,7 @@ describe('simplified Sensors page', () => {
     render(<MemoryRouter><SensorsPage /></MemoryRouter>)
     expect(screen.getByRole('heading', { name: 'Sensors' })).toBeInTheDocument()
     expect(screen.getByTestId('live-sensors')).toHaveTextContent('system-1 (simple)')
-    expect(screen.getByText(/Only sensors with current/)).toBeInTheDocument()
+    expect(screen.getByText(/listed even when readings are unavailable/)).toBeInTheDocument()
     expect(screen.queryByText('Hardware identifier')).not.toBeInTheDocument()
     expect(screen.queryByText('Location ID')).not.toBeInTheDocument()
     expect(screen.queryByText('No sensors configured')).not.toBeInTheDocument()

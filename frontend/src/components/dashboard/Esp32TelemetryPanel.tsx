@@ -123,6 +123,21 @@ type SimpleReading = {
   field?: Esp32MeasurementField
 }
 
+// The physical ESP32 inputs are water temperature, pH, TDS, ultrasonic
+// distance, air temperature and humidity. Water height and percentage are
+// derived from the ultrasonic measurement, not separate installed probes.
+// Keep the full expected inventory visible even if a reading is unavailable.
+const simpleSensorFields: ReadonlyArray<{ label: string; rawKey: keyof Esp32RawReadings }> = [
+  { label: 'Water temperature', rawKey: 'water_temperature' },
+  { label: 'pH', rawKey: 'ph' },
+  { label: 'TDS', rawKey: 'tds' },
+  { label: 'Ultrasonic distance', rawKey: 'ultrasonic' },
+  { label: 'Water height', rawKey: 'ultrasonic' },
+  { label: 'Water level', rawKey: 'ultrasonic' },
+  { label: 'Air temperature', rawKey: 'air_temperature' },
+  { label: 'Air humidity', rawKey: 'humidity' },
+]
+
 function displaySensorName(sensor: DashboardSensor): string {
   const field = sensor.hardware_identifier?.split(':').at(-1)
   const nameByField: Record<string, string> = {
@@ -150,6 +165,10 @@ function displaySensorName(sensor: DashboardSensor): string {
 function simplePacketMetrics(packet: Esp32SensorPacket, receivedAt: string): SimpleReading[] {
   const candidates = [
     { field: 'water_temp_c', label: 'Water temperature', value: packet.water_temp_c, unit: '°C', rawKey: 'water_temperature' },
+    // Use the calibrated values actually emitted by the ESP32. Never promote
+    // unverified estimates or raw ADC readings to water-quality measurements.
+    { field: 'ph', label: 'pH', value: packet.ph_calibrated ? packet.ph : null, unit: 'pH', rawKey: 'ph' },
+    { field: 'tds_ppm', label: 'TDS', value: packet.tds_calibrated ? packet.tds_ppm : null, unit: 'ppm', rawKey: 'tds' },
     { field: 'water_level_pct', label: 'Water level', value: packet.water_level_pct, unit: '%', rawKey: 'ultrasonic' },
     { field: 'water_height_cm', label: 'Water height', value: packet.water_height_cm, unit: 'cm', rawKey: 'ultrasonic' },
     { field: 'distance_cm', label: 'Ultrasonic distance', value: packet.distance_cm, unit: 'cm', rawKey: 'ultrasonic' },
@@ -164,7 +183,7 @@ function simplePacketMetrics(packet: Esp32SensorPacket, receivedAt: string): Sim
       label,
       field,
       numericValue: value,
-      value: `${value.toFixed(unit === '%' ? 1 : 2)} ${unit}`,
+      value: `${value.toFixed(unit === 'ppm' ? 0 : unit === '%' ? 1 : 2)} ${unit}`,
       recordedAt: receivedAt,
       origin: 'hardware' as const,
       activeWindowMs: 45_000,
@@ -356,6 +375,20 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
   if (mode === 'simple') {
     const successfulSource = displayedStatus === 'ready' || registeredStatus === 'ready'
     const hasCurrentData = readings.some(reading => simpleReadingState(reading, nowMs) === 'Active')
+    const readingsByLabel = new Map(readings.map(reading => [reading.label, reading]))
+    const definedLabels = new Set(simpleSensorFields.map(sensor => sensor.label))
+    const displayedSensors = [
+      ...simpleSensorFields.map(sensor => ({
+        ...sensor,
+        reading: readingsByLabel.get(sensor.label),
+      })),
+      // Preserve any additional legitimately registered sensors.
+      ...readings.filter(reading => !definedLabels.has(reading.label)).map(reading => ({
+        label: reading.label,
+        rawKey: null,
+        reading,
+      })),
+    ]
 
     return (
       <section className="esp32-telemetry" aria-label="Current sensor readings">
@@ -382,39 +415,43 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
         {displayedStatus === 'error' && registeredStatus === 'error' && (
           <p role="alert">Unable to load sensor readings from the backend. Check the API connection.</p>
         )}
-        {readings.length > 0 && (
-          <div className="esp32-telemetry__grid">
-            {readings.map(reading => {
-              const state = simpleReadingState(reading, nowMs)
-              const alert = state === 'Active' && reading.origin === 'hardware' && reading.field
-                ? thresholdAlertForValue(reading.field, reading.numericValue)
-                : null
-              return (
-                <article className="esp32-telemetry__metric" key={reading.label}
-                  data-alert={alert?.severity}
-                  title={alert?.message}>
-                  <span>{reading.label}</span>
-                  <strong>{reading.value}</strong>
-                  {alert && <span className="esp32-telemetry__alert-label">
-                    {alert.severity === 'low' ? 'Low reading' : 'High reading'} — {alert.message}
-                  </span>}
-                  <span className={state === 'Active'
-                    ? 'sensor-state sensor-state--enabled'
-                    : 'sensor-state sensor-state--disabled'}>
-                    {state}
-                  </span>
-                  <span>Recorded: {timestamp(reading.recordedAt)}</span>
-                </article>
-              )
-            })}
-          </div>
-        )}
+        <div className="esp32-telemetry__grid">
+          {displayedSensors.map(({ label, rawKey, reading }) => {
+            const raw = rawKey === null ? null : latest?.packet.raw_readings?.[rawKey]
+            const state = reading
+              ? simpleReadingState(reading, nowMs)
+              : raw && raw.status !== 'ok' ? rawStatus(raw) : 'Unavailable'
+            const alert = reading && state === 'Active' && reading.origin === 'hardware' && reading.field
+              ? thresholdAlertForValue(reading.field, reading.numericValue)
+              : null
+            return (
+              <article className="esp32-telemetry__metric" key={label}
+                data-alert={alert?.severity}
+                title={alert?.message}>
+                <span>{label}</span>
+                <strong>{reading?.value ?? 'No reading'}</strong>
+                {alert && <span className="esp32-telemetry__alert-label">
+                  {alert.severity === 'low' ? 'Low reading' : 'High reading'} — {alert.message}
+                </span>}
+                <span className={state === 'Active'
+                  ? 'sensor-state sensor-state--enabled'
+                  : 'sensor-state sensor-state--disabled'}>
+                  {state}
+                </span>
+                {reading && <span>Recorded: {timestamp(reading.recordedAt)}</span>}
+              </article>
+            )
+          })}
+        </div>
         {successfulSource && readings.length === 0 && (
           <p>No saved sensor values yet. Check that the selected system is receiving ESP32 packets or registered sensor readings.</p>
         )}
         <p className="data-note">
           Active means a recent usable measurement, not proof of probe accuracy.
-          Unverified pH and TDS estimates are not displayed as calibrated values.
+          The pH and TDS cards use ESP32-reported calibrated values only; unverified
+          estimates are not displayed as measurements. Water height and water level
+          are calculated from the ultrasonic sensor, not separate probes.
+          Missing values remain visible as unavailable, not as zero.
         </p>
       </section>
     )

@@ -17,8 +17,9 @@ export function SensorsPage() {
           <p className="eyebrow">Monitoring</p>
           <h1>Sensors</h1>
           <p className="page-description">
-            Only sensors with current, usable ESP32 readings are shown as active.
-            Measurements update automatically when new packets arrive.
+            Water temperature, pH, TDS, air temperature, humidity and ultrasonic
+            measurements are listed even when readings are unavailable.
+            Only recent usable readings are marked active.
           </p>
         </div>
 
