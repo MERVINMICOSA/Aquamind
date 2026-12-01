@@ -79,14 +79,7 @@ function fields(packet: Esp32SensorPacket): { field: Esp32MeasurementField; labe
   ]
 }
 
-const rawSensorFields: { key: keyof Esp32RawReadings; label: string }[] = [
-  { key: 'water_temperature', label: 'Water temperature' },
-  { key: 'ph', label: 'pH probe' },
-  { key: 'tds', label: 'TDS probe' },
-  { key: 'ultrasonic', label: 'Ultrasonic water level' },
-  { key: 'air_temperature', label: 'Air temperature' },
-  { key: 'humidity', label: 'Humidity' },
-]
+
 
 function rawStatus(reading: Esp32RawSensorReading | null | undefined): string {
   if (!reading) return 'Not reported'
@@ -506,48 +499,7 @@ export function Esp32TelemetryPanel({ systemId, demoPackets, mode = 'details' }:
             })}
           </div>
 
-          <div className="esp32-telemetry__diagnostics">
-            <h3>Unverified sensor diagnostics</h3>
-            <p>
-              pH voltage: {numeric(packet.ph_voltage_v, ' V', 3)} · Unverified estimate:
-              {' '}{numeric(packet.ph_unverified_estimate)} (not a valid calibrated pH reading)
-            </p>
-            <p>
-              TDS voltage: {numeric(packet.tds_voltage_v, ' V', 3)} · Unverified estimate:
-              {' '}{numeric(packet.tds_unverified_ppm, ' ppm', 0)} (not calibrated)
-            </p>
-           
-          </div>
-
-          <div className="esp32-telemetry__diagnostics">
-            <h3>Raw USB readings and sensor status</h3>
-            
-            {packet.raw_readings ? (
-              <div className="esp32-telemetry__history">
-                <table>
-                  <thead>
-                    <tr><th>Sensor</th><th>Read status</th><th>Raw reading</th><th>Device fault code</th></tr>
-                  </thead>
-                  <tbody>
-                    {rawSensorFields.map(({ key, label }) => {
-                      const reading = packet.raw_readings?.[key]
-                      return (
-                        <tr key={key}>
-                          <td>{label}</td>
-                          <td>{rawStatus(reading)}</td>
-                          <td>{rawValue(reading)}</td>
-                          <td>{reading?.error_code ?? '—'}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p>No raw diagnostics in this packet. Update the ESP32 firmware to report
-                raw_readings; this does not prove the sensor is faulty.</p>
-            )}
-          </div>
+         
 
           <h3>Recent saved history packets</h3>
           <div className="esp32-telemetry__history">

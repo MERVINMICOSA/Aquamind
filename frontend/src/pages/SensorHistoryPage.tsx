@@ -324,12 +324,7 @@ export function SensorHistoryPage() {
             {validationError && <p role="alert">{validationError}</p>}
           </form>
 
-          {(applied.field === 'all' || selectedField?.diagnostic) && (
-            <p className="sensor-history-warning" role="note">
-              Archived pH/TDS values are device-reported and not independently
-              verified by AquaMind. Unverified estimates are not displayed as calibrated values.
-            </p>
-          )}
+        
 
           {!visible && status !== 'error' && <p role="status">Searching saved readings...</p>}
           {!visible && status === 'error' && <p role="alert">{errorMessage}</p>}
