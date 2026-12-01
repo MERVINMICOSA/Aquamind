@@ -26,12 +26,9 @@ import type {
 import {
   buildDashboardDemo,
   buildDemoSensorTrend,
-  buildDemoEsp32Packets,
 } from '../data/dashboardDemo'
 
 import './DashboardPageDemo.css'
-
-import { Esp32TelemetryPanel } from '../components/dashboard/Esp32TelemetryPanel'
 
 import {
   PlantHero,
@@ -435,12 +432,6 @@ export function DashboardPage() {
           </section>
 
 
-          <Esp32TelemetryPanel
-            key={dashboard.selectedSystem.id}
-            systemId={dashboard.selectedSystem.id}
-            demoPackets={demoPreview ? buildDemoEsp32Packets(nowMs) : undefined}
-          />
-
           {/* =================================================
               OVERVIEW LOADING
               ================================================= */}
@@ -593,8 +584,9 @@ export function DashboardPage() {
                 ) && (
                   <p className="page-description">
                     Some measurements come directly from saved ESP32 USB packets.
-                    These archive values are display-only; they have not been
-                    registered as calibrated sensor database readings.
+                    These archive values are display-only, not independently
+                    verified calibration records. Device-calibrated pH/TDS
+                    measurements are labeled as device-reported.
                   </p>
                 )}
                 <div className="sensor-telemetry__heading">

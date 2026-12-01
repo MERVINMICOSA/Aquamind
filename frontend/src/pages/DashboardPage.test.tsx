@@ -485,6 +485,18 @@ describe(
       },
     )
 
+    it('does not embed the detailed ESP32 telemetry panel on the main dashboard', () => {
+      vi.mocked(useDashboardOverview).mockReturnValue({
+        systems: [SYSTEM], selectedSystem: SYSTEM, selectedSystemId: 'system-1',
+        sensors: [WATER_TEMPERATURE_SENSOR], actuators: [], alerts: [], latestReadings: [],
+        systemsStatus: 'ready', overviewStatus: 'ready',
+        errorMessage: null, selectSystem: vi.fn(),
+      })
+      render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+      expect(screen.queryByRole('region', { name: 'ESP32 device telemetry' })).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Latest sensor readings' })).toBeInTheDocument()
+    })
+
     it('populates main dashboard cards from archived ESP32 database packets', () => {
       const archived: Esp32Telemetry = {
         id: 'saved-esp32-packet',
@@ -529,14 +541,19 @@ describe(
 
       render(<MemoryRouter><DashboardPage /></MemoryRouter>)
 
-      expect(screen.getByText('3 of 3 reporting')).toBeInTheDocument()
+      expect(screen.getByText('3 of 8 reporting')).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Water temperature' })).toBeInTheDocument()
       expect(screen.getByText('27.56')).toBeInTheDocument()
       expect(screen.getByText('27.67')).toBeInTheDocument()
       expect(screen.getByText('84.6')).toBeInTheDocument()
       expect(screen.getAllByText('ESP32 USB archive')).toHaveLength(3)
       expect(screen.getByText(/Some measurements come directly/)).toBeInTheDocument()
-      expect(screen.queryByRole('heading', { name: 'pH' })).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'pH' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'TDS' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Water height' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Ultrasonic distance' })).toBeInTheDocument()
+      expect(screen.getAllByText('No reading yet').length).toBeGreaterThanOrEqual(5)
+      expect(screen.queryByText('ESP32 sensor readings')).not.toBeInTheDocument()
     })
 
   },

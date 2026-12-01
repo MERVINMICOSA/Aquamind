@@ -31,6 +31,7 @@ import {
   SensorsPage,
 } from '../pages/SensorsPage'
 import { SensorHistoryPage } from '../pages/SensorHistoryPage'
+import { Esp32TelemetryPage } from '../pages/Esp32TelemetryPage'
 import {
   SettingsPage,
 } from '../pages/SettingsPage'
@@ -96,6 +97,7 @@ export function AppRoutes() {
           />
 
           <Route path="history" element={<SensorHistoryPage />} />
+          <Route path="esp32-telemetry" element={<Esp32TelemetryPage />} />
 
 
           <Route path="actuators" element={<Navigate to="/water-flow" replace />} />
