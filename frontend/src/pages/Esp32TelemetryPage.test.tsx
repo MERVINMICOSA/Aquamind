@@ -26,7 +26,7 @@ describe('dedicated ESP32 Telemetry page', () => {
   it('shows the full telemetry panel and a working system selector', () => {
     const selectSystem = vi.fn()
     vi.mocked(useSensorsOverview).mockReturnValue({
-      systems, selectedSystem: systems[0], selectedSystemId: 'one',
+      systems, selectedSystem: systems[0] ?? null, selectedSystemId: 'one',
       selectSystem, sensors: [], latestReadings: [],
       systemsStatus: 'ready', sensorsStatus: 'ready', errorMessage: null,
     })
