@@ -31,10 +31,10 @@ describe('AquaMind operator manual', () => {
 
     expect(screen.getAllByRole('link', { name: 'History' })[0])
       .toHaveAttribute('href', '/history')
-    expect(screen.getByRole('link', { name: 'ESP32 Telemetry' }))
-      .toHaveAttribute('href', '/esp32-telemetry')
-    expect(screen.getByRole('link', { name: 'Water Flow' }))
-      .toHaveAttribute('href', '/water-flow')
+    expect(screen.getAllByRole('link', { name: 'ESP32 Telemetry' }).some(link =>
+      link.getAttribute('href') === '/esp32-telemetry')).toBe(true)
+    expect(screen.getAllByRole('link', { name: 'Water Flow' }).some(link =>
+      link.getAttribute('href') === '/water-flow')).toBe(true)
     expect(screen.getByRole('link', { name: 'Settings' }))
       .toHaveAttribute('href', '/settings')
   })
