@@ -35,8 +35,8 @@ export function HowToUsePage() {
             <li>Use <Link to="/history">History</Link> to review saved records and export a CSV when needed.</li>
           </ol>
           <p className="how-to-use__important">
-            AquaMind monitors water conditions. The circulation pump runs on an external
-            power supply and is not started or stopped by this website.
+            AquaMind monitors water conditions. Both circulation pumps run on external
+            power supplies and are not started or stopped by this website.
           </p>
         </div>
         <div className="how-to-use__status-key" aria-label="Understanding sensor status">
@@ -158,7 +158,7 @@ export function HowToUsePage() {
         <h2 id="water-flow-title">Water Flow</h2>
         <ol>
           <li>Open <Link to="/water-flow">Water Flow</Link> to view the reference diagram and circulation description.</li>
-          <li>Follow the path from the fish tank through the externally powered pump, filtration where installed, upper lettuce raft, gravity-fed PVC transfer, lower raft, and gravity return to the fish tank.</li>
+          <li>Follow the path: fish tank → external Pump 1 → filter → external Pump 2 → upper lettuce raft → gravity-fed PVC transfer → lower raft → gravity return to fish tank.</li>
           <li>Check actual water movement and overflow protection physically. AquaMind has no dedicated flow sensor to verify pump operation.</li>
         </ol>
         <p>
@@ -215,7 +215,7 @@ export function HowToUsePage() {
           </details>
           <details>
             <summary>The water pump appears to have stopped</summary>
-            <p>Inspect the external pump, power supply, water supply, plumbing, and safety protections physically and safely. AquaMind does not control the circulation pump or confirm actual water flow.</p>
+            <p>Inspect both external pumps, their power supplies, water supply, plumbing, and safety protections physically and safely. AquaMind does not control either circulation pump or confirm actual water flow.</p>
           </details>
         </div>
       </section>
