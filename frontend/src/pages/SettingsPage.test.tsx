@@ -61,6 +61,18 @@ describe('SettingsPage — ESP32 data collection only', () => {
     expect(screen.getByTestId('esp32-capture-settings')).toHaveTextContent('system-2 — editable')
   })
 
+  it('defaults to the active system even if another is listed first', async () => {
+    vi.mocked(listSystems).mockResolvedValue([
+      { ...firstSystem, is_active: false },
+      { ...secondSystem, is_active: true },
+    ])
+
+    render(<SettingsPage />)
+
+    expect(await screen.findByLabelText('Aquaponics system')).toHaveValue('system-2')
+    expect(screen.getByTestId('esp32-capture-settings')).toHaveTextContent('system-2 — editable')
+  })
+
   it('prevents non-administrators from managing capture settings', async () => {
     vi.mocked(useAuth).mockReturnValue({
       user: { role: 'viewer' },
