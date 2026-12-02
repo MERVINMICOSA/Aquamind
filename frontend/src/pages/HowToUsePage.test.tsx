@@ -46,6 +46,8 @@ describe('AquaMind operator manual', () => {
       .toBeInTheDocument()
     expect(screen.getByText(/original UTC receipt timestamp/)).toBeInTheDocument()
     expect(screen.getByText(/not a live measurement/)).toBeInTheDocument()
+    expect(screen.getByText(/fish tank → external Pump 1 → filter → external Pump 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Both circulation pumps run on external/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /start pump|stop pump|run pump/i }))
       .not.toBeInTheDocument()
 
