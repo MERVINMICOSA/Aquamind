@@ -21,7 +21,7 @@ describe('External continuous water flow guide', () => {
     expect(screen.getByText('LOWER LETTUCE RAFT')).toBeInTheDocument()
     expect(screen.getByText('TILAPIA FISH TANK')).toBeInTheDocument()
     expect(screen.getByText('FILTRATION')).toBeInTheDocument()
-    expect(screen.getByText(/Gravity-fed transfer / return/)).toBeInTheDocument()
+    expect(screen.getByText('Gravity-fed transfer / return')).toBeInTheDocument()
     expect(screen.getByText(/External circulation pump/)).toBeInTheDocument()
     expect(screen.getByText(/Gravity return/)).toBeInTheDocument()
     expect(screen.getByText(/not the same as verifying water flow/)).toBeInTheDocument()
