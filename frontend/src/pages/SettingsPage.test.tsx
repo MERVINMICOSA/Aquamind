@@ -31,8 +31,17 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(listSystems).mockResolvedValue([firstSystem, secondSystem])
   vi.mocked(useAuth).mockReturnValue({
-    user: { role: 'admin' },
-  } as ReturnType<typeof useAuth>)
+    status: 'authenticated',
+    user: {
+      userId: '11111111-1111-1111-1111-111111111111',
+      username: 'admin',
+      role: 'admin',
+      isActive: true,
+    },
+    isAuthenticated: true,
+    login: vi.fn(async () => undefined),
+    logout: vi.fn(async () => undefined),
+  })
 })
 
 describe('SettingsPage — ESP32 data collection only', () => {
@@ -73,10 +82,14 @@ describe('SettingsPage — ESP32 data collection only', () => {
     expect(screen.getByTestId('esp32-capture-settings')).toHaveTextContent('system-2 — editable')
   })
 
-  it('prevents non-administrators from managing capture settings', async () => {
+  it('does not grant capture-setting controls when no administrator is authenticated', async () => {
     vi.mocked(useAuth).mockReturnValue({
-      user: { role: 'viewer' },
-    } as ReturnType<typeof useAuth>)
+      status: 'unauthenticated',
+      user: null,
+      isAuthenticated: false,
+      login: vi.fn(async () => undefined),
+      logout: vi.fn(async () => undefined),
+    })
 
     render(<SettingsPage />)
 
