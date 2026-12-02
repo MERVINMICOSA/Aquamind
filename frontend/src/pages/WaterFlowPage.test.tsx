@@ -14,7 +14,7 @@ describe('External continuous water flow guide', () => {
     expect(screen.getByRole('heading', { name: 'Water flow' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Continuous water circulation' })).toBeInTheDocument()
     const diagram = screen.getByRole('img', { name: 'Aquaponics water circulation diagram' })
-    expect(diagram).toHaveAccessibleDescription(/not live water flow or pump status/i)
+    expect(diagram).toHaveAccessibleDescription(/does not report live water flow or pump status/i)
     expect(screen.getByText(/One external pump · Two lettuce rafts · No reservoir/))
       .toBeInTheDocument()
     expect(screen.getByText('UPPER LETTUCE RAFT')).toBeInTheDocument()
