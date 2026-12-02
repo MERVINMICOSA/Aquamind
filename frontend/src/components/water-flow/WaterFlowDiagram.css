@@ -1,0 +1,136 @@
+.water-flow-diagram {
+  margin: 18px 0 20px;
+  border: 1px solid var(--color-border, #d7e3e0);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #f7fbfd;
+}
+
+.water-flow-diagram__scroll {
+  overflow-x: auto;
+  padding: 10px 14px 0;
+}
+
+.water-flow-diagram__svg {
+  display: block;
+  width: 100%;
+  min-width: 780px;
+  height: auto;
+}
+
+.water-flow-diagram__heading {
+  fill: #16374e;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.water-flow-diagram__subheading {
+  fill: #506b7b;
+  font-size: 16px;
+}
+
+.water-flow-diagram__equipment {
+  fill: #edf6ff;
+  stroke: #79a9d5;
+  stroke-width: 2;
+}
+
+.water-flow-diagram__filter {
+  fill: #f7faf3;
+  stroke: #91ac7e;
+  stroke-dasharray: 8 5;
+  stroke-width: 2;
+}
+
+.water-flow-diagram__raft {
+  fill: #f0f9f4;
+  stroke: #77b6a5;
+  stroke-width: 2;
+}
+
+.water-flow-diagram__tank {
+  fill: #eef8ff;
+  stroke: #6aa2c6;
+  stroke-width: 2;
+}
+
+.water-flow-diagram__pump-icon {
+  fill: #d0e9f8;
+  stroke: #1878b8;
+  stroke-width: 2;
+}
+
+.water-flow-diagram__node-title {
+  fill: #193d50;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.water-flow-diagram__node-detail {
+  fill: #345c6d;
+  font-size: 15px;
+}
+
+.water-flow-diagram__node-note {
+  fill: #546e73;
+  font-size: 14px;
+}
+
+.water-flow-diagram__pumped,
+.water-flow-diagram__gravity {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.water-flow-diagram__pumped { stroke: #1878b8; }
+.water-flow-diagram__gravity { stroke: #6a58b6; stroke-dasharray: 12 8; }
+
+.water-flow-diagram__gravity-label,
+.water-flow-diagram__pump-label {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.water-flow-diagram__gravity-label { fill: #5e4aa9; }
+.water-flow-diagram__pump-label { fill: #1878b8; }
+
+.water-flow-diagram__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  padding: 12px 18px;
+  border-top: 1px solid #d6e8eb;
+  background: #ffffff;
+  color: var(--color-text-muted, #536e76);
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+.water-flow-diagram__caption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.water-flow-diagram__legend-line {
+  width: 27px;
+  border-top: 4px solid #1878b8;
+  border-radius: 5px;
+}
+
+.water-flow-diagram__legend-line--gravity {
+  border-color: #6a58b6;
+  border-top-style: dashed;
+}
+
+.water-flow-diagram__caption .water-flow-diagram__reference-note {
+  flex-basis: 100%;
+}
+
+@media (max-width: 640px) {
+  .water-flow-diagram__scroll { padding: 8px 8px 0; }
+  .water-flow-diagram__caption { padding: 12px; }
+}
