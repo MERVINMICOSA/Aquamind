@@ -9,7 +9,8 @@ export function WaterFlowDiagram() {
     <figure className="water-flow-diagram">
       <div className="water-flow-diagram__scroll">
         <svg className="water-flow-diagram__svg" viewBox="0 0 1040 555"
-          role="img" aria-labelledby="aquaponics-flow-title aquaponics-flow-description">
+          role="img" aria-labelledby="aquaponics-flow-title"
+          aria-describedby="aquaponics-flow-description">
           <title id="aquaponics-flow-title">Aquaponics water circulation diagram</title>
           <desc id="aquaponics-flow-description">
             Water is pumped from the tilapia fish tank through filtration where
