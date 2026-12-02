@@ -128,6 +128,7 @@ describe(
             'History',
             'Water Flow',
             'Settings',
+            'How to Use',
           ]
         ) {
           expect(
@@ -166,6 +167,12 @@ describe(
       },
     )
 
+
+    it('highlights the How to Use manual in the navigation', () => {
+      renderLayout('/how-to-use')
+      expect(screen.getByRole('link', { name: 'How to Use' }))
+        .toHaveAttribute('aria-current', 'page')
+    })
 
     it(
       'allows the administrator to sign out',
