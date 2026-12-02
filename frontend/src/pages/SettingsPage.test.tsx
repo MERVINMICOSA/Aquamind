@@ -1,642 +1,103 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { useAuth } from '../hooks/useAuth'
+import { listSystems } from '../services/dashboardService'
+import { SettingsPage } from './SettingsPage'
 
-import {
-  useAuth,
-} from '../hooks/useAuth'
-
-import {
-  useSettingsOverview,
-} from '../hooks/useSettingsOverview'
-
-import type {
-  SystemSetting,
-} from '../types/settings'
-
-import {
-  SettingsPage,
-} from './SettingsPage'
-
-
-vi.mock(
-  '../hooks/useAuth',
-  () => ({
-    useAuth:
-      vi.fn(),
-  }),
-)
-
-
-vi.mock(
-  '../hooks/useSettingsOverview',
-  () => ({
-    useSettingsOverview:
-      vi.fn(),
-  }),
-)
-
+vi.mock('../hooks/useAuth', () => ({ useAuth: vi.fn() }))
+vi.mock('../services/dashboardService', () => ({ listSystems: vi.fn() }))
 vi.mock('../components/settings/Esp32CaptureSettings', () => ({
-  Esp32CaptureSettings: () => <div>ESP32 capture settings</div>,
+  Esp32CaptureSettings: ({ systemId, canManage }: { systemId: string; canManage: boolean }) => (
+    <div data-testid="esp32-capture-settings">
+      ESP32 capture for {systemId} — {canManage ? 'editable' : 'read only'}
+    </div>
+  ),
 }))
 
-
-const mockedUseAuth =
-  vi.mocked(
-    useAuth,
-  )
-
-
-const mockedUseSettingsOverview =
-  vi.mocked(
-    useSettingsOverview,
-  )
-
-
-const selectSystem =
-  vi.fn()
-
-const refresh =
-  vi.fn()
-
-const createSetting =
-  vi.fn(
-    async () =>
-      true,
-  )
-
-const updateSetting =
-  vi.fn(
-    async () =>
-      true,
-  )
-
-const deleteSetting =
-  vi.fn(
-    async () =>
-      true,
-  )
-
-
-const system = {
-  id:
-    'system-1',
-
-  name:
-    'Main System',
-
-  description:
-    null,
-
-  timezone:
-    'UTC',
-
-  is_active:
-    true,
-
-  created_at:
-    '2026-09-20T00:00:00Z',
-
-  updated_at:
-    '2026-09-20T00:00:00Z',
+const firstSystem = {
+  id: 'system-1',
+  name: 'Main System',
+  description: null,
+  timezone: 'Asia/Manila',
+  is_active: true,
+  created_at: '2026-09-20T00:00:00Z',
+  updated_at: '2026-09-20T00:00:00Z',
 }
 
-
-const setting:
-  SystemSetting = {
-    id:
-      'setting-1',
-
-    system_id:
-      system.id,
-
-    setting_key:
-      'synthetic_setting',
-
-    setting_value:
-      'synthetic-value',
-
-    value_type:
-      'synthetic-type',
-
-    created_at:
-      '2026-09-20T00:00:00Z',
-
-    updated_at:
-      '2026-09-20T01:00:00Z',
-
-    updated_by_user_id:
-      'user-1',
-
-    deleted_at:
-      null,
-  }
-
-
-function readyOverview():
-  ReturnType<
-    typeof useSettingsOverview
-  > {
-  return {
-    systems: [
-      system,
-    ],
-
-    systemsStatus:
-      'ready',
-
-    selectedSystemId:
-      system.id,
-
-    selectedSystem:
-      system,
-
-    settings: [
-      setting,
-    ],
-
-    settingsStatus:
-      'ready',
-
-    mutationStatus:
-      'idle',
-
-    mutationError:
-      null,
-
-    selectSystem,
-
-    createSetting,
-
-    updateSetting,
-
-    deleteSetting,
-
-    refresh,
-  }
-}
-
-
-beforeEach(
-  () => {
-    selectSystem.mockReset()
-    refresh.mockReset()
-
-    createSetting.mockReset()
-    createSetting.mockResolvedValue(
-      true,
-    )
-
-    updateSetting.mockReset()
-    updateSetting.mockResolvedValue(
-      true,
-    )
-
-    deleteSetting.mockReset()
-    deleteSetting.mockResolvedValue(
-      true,
-    )
-
-    mockedUseSettingsOverview
-      .mockReset()
-
-    mockedUseSettingsOverview
-      .mockReturnValue(
-        readyOverview(),
-      )
-
-    mockedUseAuth
-      .mockReset()
-
-    mockedUseAuth
-      .mockReturnValue({
-        user: {
-          role:
-            'admin',
-        },
-      } as ReturnType<typeof useAuth>)
-  },
-)
-
-
-describe(
-  'SettingsPage',
-  () => {
-    it(
-      'explains that saved keys do not control hardware or contain secrets',
-      () => {
-        render(<SettingsPage />)
-
-        expect(screen.getByRole('heading', {
-          name: 'What Settings is for',
-        })).toBeInTheDocument()
-        expect(screen.getByText(/These stored values are not/))
-          .toBeInTheDocument()
-        expect(screen.getByText(/Do not store/))
-          .toHaveTextContent('API secrets')
-        expect(screen.getByText(/external water-circulation pump operates independently/))
-          .toBeInTheDocument()
-      },
-    )
-
-
-    it(
-      'renders persisted settings and changes systems through the overview hook',
-      () => {
-        mockedUseSettingsOverview
-          .mockReturnValue({
-            ...readyOverview(),
-
-            systems: [
-              system,
-
-              {
-                ...system,
-
-                id:
-                  'system-2',
-
-                name:
-                  'Second System',
-              },
-            ],
-          })
-
-        render(
-          <SettingsPage />,
-        )
-
-        expect(
-          screen.getByText(
-            'synthetic_setting',
-          ),
-        ).toBeInTheDocument()
-
-        expect(
-          screen.getByText(
-            /synthetic-value/,
-          ),
-        ).toBeInTheDocument()
-
-        expect(
-          screen.getByText(
-            'synthetic-type',
-          ),
-        ).toBeInTheDocument()
-
-        fireEvent.change(
-          screen.getByLabelText(
-            'Aquaponics system',
-          ),
-          {
-            target: {
-              value:
-                'system-2',
-            },
-          },
-        )
-
-        expect(
-          selectSystem,
-        ).toHaveBeenCalledWith(
-          'system-2',
-        )
-      },
-    )
-
-
-    it(
-      'hides mutation controls without administrator access',
-      () => {
-        mockedUseAuth
-          .mockReturnValue({
-            user:
-              null,
-          } as ReturnType<typeof useAuth>)
-
-        render(
-          <SettingsPage />,
-        )
-
-        expect(
-          screen.queryByRole(
-            'button',
-            {
-              name:
-                'Add setting',
-            },
-          ),
-        ).not.toBeInTheDocument()
-
-        expect(
-          screen.queryByRole(
-            'button',
-            {
-              name:
-                `Edit ${setting.setting_key}`,
-            },
-          ),
-        ).not.toBeInTheDocument()
-
-        expect(
-          screen.queryByRole(
-            'button',
-            {
-              name:
-                `Delete ${setting.setting_key}`,
-            },
-          ),
-        ).not.toBeInTheDocument()
-      },
-    )
-
-
-    it(
-      'creates a setting using the canonical backend string fields',
-      async () => {
-        render(
-          <SettingsPage />,
-        )
-
-        fireEvent.click(
-          screen.getByRole(
-            'button',
-            {
-              name:
-                'Add setting',
-            },
-          ),
-        )
-
-        fireEvent.change(
-          screen.getByLabelText(
-            'Setting key',
-          ),
-          {
-            target: {
-              value:
-                'new_setting',
-            },
-          },
-        )
-
-        fireEvent.change(
-          screen.getByLabelText(
-            'Setting value',
-          ),
-          {
-            target: {
-              value:
-                'stored exactly',
-            },
-          },
-        )
-
-        fireEvent.change(
-          screen.getByLabelText(
-            'Value type',
-          ),
-          {
-            target: {
-              value:
-                'custom_type',
-            },
-          },
-        )
-
-        fireEvent.click(
-          screen.getByRole(
-            'button',
-            {
-              name:
-                'Save setting',
-            },
-          ),
-        )
-
-        await waitFor(
-          () => {
-            expect(
-              createSetting,
-            ).toHaveBeenCalledWith({
-              setting_key:
-                'new_setting',
-
-              setting_value:
-                'stored exactly',
-
-              value_type:
-                'custom_type',
-            })
-          },
-        )
-      },
-    )
-
-
-    it(
-      'preserves an empty setting value because the backend permits it',
-      async () => {
-        render(
-          <SettingsPage />,
-        )
-
-        fireEvent.click(
-          screen.getByRole(
-            'button',
-            {
-              name:
-                'Add setting',
-            },
-          ),
-        )
-
-        fireEvent.change(
-          screen.getByLabelText(
-            'Setting key',
-          ),
-          {
-            target: {
-              value:
-                'empty_value_setting',
-            },
-          },
-        )
-
-        fireEvent.change(
-          screen.getByLabelText(
-            'Value type',
-          ),
-          {
-            target: {
-              value:
-                'string',
-            },
-          },
-        )
-
-        fireEvent.click(
-          screen.getByRole(
-            'button',
-            {
-              name:
-                'Save setting',
-            },
-          ),
-        )
-
-        await waitFor(
-          () => {
-            expect(
-              createSetting,
-            ).toHaveBeenCalledWith({
-              setting_key:
-                'empty_value_setting',
-
-              setting_value:
-                '',
-
-              value_type:
-                'string',
-            })
-          },
-        )
-      },
-    )
-
-
-    it(
-      'updates only changed setting fields',
-      async () => {
-        render(
-          <SettingsPage />,
-        )
-
-        fireEvent.click(
-          screen.getByRole(
-            'button',
-            {
-              name:
-                `Edit ${setting.setting_key}`,
-            },
-          ),
-        )
-
-        fireEvent.change(
-          screen.getByLabelText(
-            'Setting value',
-          ),
-          {
-            target: {
-              value:
-                'updated-value',
-            },
-          },
-        )
-
-        fireEvent.click(
-          screen.getByRole(
-            'button',
-            {
-              name:
-                'Save setting',
-            },
-          ),
-        )
-
-        await waitFor(
-          () => {
-            expect(
-              updateSetting,
-            ).toHaveBeenCalledWith(
-              setting.id,
-              {
-                setting_value:
-                  'updated-value',
-              },
-            )
-          },
-        )
-      },
-    )
-
-
-    it(
-      'requires confirmation before deleting a setting',
-      async () => {
-        const confirm =
-          vi.spyOn(
-            window,
-            'confirm',
-          ).mockReturnValue(
-            true,
-          )
-
-        render(
-          <SettingsPage />,
-        )
-
-        fireEvent.click(
-          screen.getByRole(
-            'button',
-            {
-              name:
-                `Delete ${setting.setting_key}`,
-            },
-          ),
-        )
-
-        expect(
-          confirm,
-        ).toHaveBeenCalled()
-
-        await waitFor(
-          () => {
-            expect(
-              deleteSetting,
-            ).toHaveBeenCalledWith(
-              setting.id,
-            )
-          },
-        )
-
-        confirm.mockRestore()
-      },
-    )
-
-
-    it(
-      'renders an honest empty state when the system has no settings',
-      () => {
-        mockedUseSettingsOverview
-          .mockReturnValue({
-            ...readyOverview(),
-
-            settings:
-              [],
-          })
-
-        render(
-          <SettingsPage />,
-        )
-
-        expect(
-          screen.getByText(
-            'No system settings configured',
-          ),
-        ).toBeInTheDocument()
-      },
-    )
-  },
-)
+const secondSystem = { ...firstSystem, id: 'system-2', name: 'Second System', is_active: false }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(listSystems).mockResolvedValue([firstSystem, secondSystem])
+  vi.mocked(useAuth).mockReturnValue({
+    user: { role: 'admin' },
+  } as ReturnType<typeof useAuth>)
+})
+
+describe('SettingsPage — ESP32 data collection only', () => {
+  it('keeps the ESP32 collection settings but removes general system configuration', async () => {
+    render(<SettingsPage />)
+
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    expect(await screen.findByTestId('esp32-capture-settings')).toHaveTextContent('system-1 — editable')
+    expect(screen.queryByText('System configuration')).not.toBeInTheDocument()
+    expect(screen.queryByText('System settings')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add setting' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Edit .*setting/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delete .*setting/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Setting key')).not.toBeInTheDocument()
+    expect(screen.queryByText('Setting value')).not.toBeInTheDocument()
+  })
+
+  it('keeps the system selector for ESP32 collection configuration', async () => {
+    render(<SettingsPage />)
+
+    const selector = await screen.findByLabelText('Aquaponics system')
+    expect(selector).toHaveValue('system-1')
+
+    fireEvent.change(selector, { target: { value: 'system-2' } })
+    expect(selector).toHaveValue('system-2')
+    expect(screen.getByTestId('esp32-capture-settings')).toHaveTextContent('system-2 — editable')
+  })
+
+  it('defaults to the active system even if another is listed first', async () => {
+    vi.mocked(listSystems).mockResolvedValue([
+      { ...firstSystem, is_active: false },
+      { ...secondSystem, is_active: true },
+    ])
+
+    render(<SettingsPage />)
+
+    expect(await screen.findByLabelText('Aquaponics system')).toHaveValue('system-2')
+    expect(screen.getByTestId('esp32-capture-settings')).toHaveTextContent('system-2 — editable')
+  })
+
+  it('prevents non-administrators from managing capture settings', async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { role: 'viewer' },
+    } as ReturnType<typeof useAuth>)
+
+    render(<SettingsPage />)
+
+    expect(await screen.findByTestId('esp32-capture-settings')).toHaveTextContent('system-1 — read only')
+  })
+
+  it('shows an error if systems cannot be loaded', async () => {
+    vi.mocked(listSystems).mockRejectedValue(new Error('offline'))
+    render(<SettingsPage />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load aquaponics systems')
+    expect(screen.queryByTestId('esp32-capture-settings')).not.toBeInTheDocument()
+  })
+
+  it('shows an empty state if there is no aquaponics system', async () => {
+    vi.mocked(listSystems).mockResolvedValue([])
+    render(<SettingsPage />)
+
+    await waitFor(() => {
+      expect(screen.getByText('No aquaponics system configured')).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('esp32-capture-settings')).not.toBeInTheDocument()
+  })
+})
