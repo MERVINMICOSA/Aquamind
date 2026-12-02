@@ -49,7 +49,8 @@ describe('AquaMind operator manual', () => {
     expect(screen.queryByRole('button', { name: /start pump|stop pump|run pump/i }))
       .not.toBeInTheDocument()
 
-    await userEvent.setup().click(screen.getByText('ESP32 is disconnected or readings stopped updating'))
-    expect(screen.getByText(/USB data cable/)).toBeInTheDocument()
+    const question = screen.getByText('ESP32 is disconnected or readings stopped updating')
+    await userEvent.setup().click(question)
+    expect(question.closest('details')).toHaveAttribute('open')
   })
 })
