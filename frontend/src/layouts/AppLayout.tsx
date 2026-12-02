@@ -18,6 +18,7 @@ type NavigationIcon =
   | 'sensors'
   | 'settings'
   | 'water-flow'
+  | 'manual'
 
 
 interface NavigationItem {
@@ -60,6 +61,11 @@ const navigationItems:
       label: 'Settings',
       path: '/settings',
       icon: 'settings',
+    },
+    {
+      label: 'How to Use',
+      path: '/how-to-use',
+      icon: 'manual',
     },
   ]
 
