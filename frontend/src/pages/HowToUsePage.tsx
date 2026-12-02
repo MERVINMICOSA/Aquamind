@@ -184,9 +184,8 @@ export function HowToUsePage() {
           invent missing historical records.
         </p>
         <p>
-          Other system key/value entries in Settings are application records.
-          They do not automatically change physical wiring, pump behavior, or
-          ESP32 firmware calibration.
+          Settings only manages ESP32 history collection. It does not change
+          physical wiring, pump operation, or ESP32 firmware calibration.
         </p>
       </section>
 
