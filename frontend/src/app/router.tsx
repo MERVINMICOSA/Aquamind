@@ -36,6 +36,7 @@ import {
   SettingsPage,
 } from '../pages/SettingsPage'
 import { WaterFlowPage } from '../pages/WaterFlowPage'
+import { HowToUsePage } from '../pages/HowToUsePage'
 
 
 export function AppRoutes() {
@@ -113,6 +114,8 @@ export function AppRoutes() {
             path="water-flow"
             element={<WaterFlowPage />}
           />
+
+          <Route path="how-to-use" element={<HowToUsePage />} />
 
           {/* Alerts are now indicated inline on current readings and archived History. */}
           <Route path="alerts" element={<Navigate to="/sensors" replace />} />
