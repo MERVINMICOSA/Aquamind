@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { WaterFlowDiagram } from '../components/water-flow/WaterFlowDiagram'
 
 /**
  * The circulation pump is powered and managed outside AquaMind.
@@ -20,8 +21,9 @@ export function WaterFlowPage() {
 
       <section className="surface-panel" aria-labelledby="water-flow-path">
         <div>
-          <p className="eyebrow">Planned flow path</p>
+          <p className="eyebrow">Water flow reference</p>
           <h2 id="water-flow-path">Continuous water circulation</h2>
+          <WaterFlowDiagram />
           <ol>
             <li><strong>Tilapia fish tank</strong> — starting and returning water source.</li>
             <li><strong>External circulation pump</strong> — moves tank water to the upper grow raft without an ESP32 relay.</li>
