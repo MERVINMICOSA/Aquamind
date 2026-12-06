@@ -9,6 +9,7 @@ import {
 } from '../services/esp32TelemetryService'
 import type { AquaponicsSystem, DashboardSensorReading } from '../types/dashboard'
 import type { Esp32RawReadings, Esp32Telemetry } from '../types/esp32Telemetry'
+import { isManualCorrection, isCsvImportEntry } from '../types/esp32Telemetry'
 import { SensorTrendChart } from '../components/sensors/SensorTrendChart'
 import { downloadEsp32HistoryCsv } from '../utils/esp32CsvExport'
 import { historyTime, formatPhilippineTime, philippineDayStart, philippineDayEnd } from '../utils/esp32HistoryTime'
@@ -177,7 +178,8 @@ export function SensorHistoryPage() {
     ? null
     : FIELDS.find(item => item.value === applied.field) ?? null
   const items = visible?.data.items ?? []
-  const hasCorrections = items.some(item => !!item.correction_log?.length)
+  const hasCorrections = items.some(item => item.correction_log?.some(isManualCorrection))
+  const hasCsvImports = items.some(item => item.correction_log?.some(isCsvImportEntry))
   const chartRows: DashboardSensorReading[] = selectedField === null
     ? []
     : items.flatMap(item => {
@@ -326,6 +328,7 @@ export function SensorHistoryPage() {
 
         
 
+          {hasCsvImports && <p className="data-note">This page includes restored CSV history. Original raw diagnostics may be unavailable; these records do not establish a live ESP32 connection.</p>}
           {!visible && status !== 'error' && <p role="status">Searching saved readings...</p>}
           {!visible && status === 'error' && <p role="alert">{errorMessage}</p>}
           {visible && (
@@ -431,10 +434,10 @@ export function SensorHistoryPage() {
                                 })()}
                             {hasCorrections && (
                             <td>
-                              {!!item.correction_log?.length && (
+                              {!!item.correction_log?.some(isManualCorrection) && (
                                 <details>
-                                  <summary>{item.correction_log.length} documented correction(s)</summary>
-                                  {item.correction_log.map((entry, index) => (
+                                  <summary>{item.correction_log.filter(isManualCorrection).length} documented correction(s)</summary>
+                                  {item.correction_log.filter(isManualCorrection).map((entry, index) => (
                                     <p key={index}>
                                       {FIELDS.find(field => field.value === entry.field)?.label}: {entry.original_value ?? 'No reading'} → {entry.value}
                                       {' · '}{entry.reason} {' · '}{formatTime(entry.corrected_at)}

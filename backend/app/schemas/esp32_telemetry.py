@@ -129,6 +129,17 @@ class Esp32CorrectionEntry(Esp32CorrectionRequest):
     editor_id: UUID
 
 
+class Esp32CsvImportEntry(BaseModel):
+    """Historical import provenance; not a manual measurement correction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["csv_import"]
+    source_file: str
+    sensor_statuses: dict[str, str | None]
+    raw_measurements_unavailable: bool
+
+
 class Esp32TelemetryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -137,7 +148,7 @@ class Esp32TelemetryResponse(BaseModel):
     received_at: datetime
     packet: Esp32SensorPacket
     validation_at: datetime | None = None
-    correction_log: list[Esp32CorrectionEntry] | None = None
+    correction_log: list[Esp32CorrectionEntry | Esp32CsvImportEntry] | None = None
 
 
 class Esp32TelemetrySearchResponse(BaseModel):

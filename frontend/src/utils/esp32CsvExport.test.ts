@@ -70,6 +70,16 @@ describe('ESP32 history CSV export', () => {
     expect(csv).toContain('225,"Calibrated (ESP32)"')
     expect(csv).not.toContain('calibration not independently verified')
   })
+  it('preserves CSV import metadata without claiming automatic receipt', () => {
+    const csv = buildEsp32HistoryCsv([{ ...item, correction_log: [{
+      type: 'csv_import', source_file: 'water_monitoring_postgres(1).csv',
+      sensor_statuses: { water_temperature_status: 'Recorded' },
+      raw_measurements_unavailable: true,
+    }] }], 'all')
+    expect(csv).toContain('"Restored CSV history"')
+    expect(csv).toContain('water_monitoring_postgres(1).csv')
+    expect(csv).not.toContain('"Automatic receipt"')
+  })
   it('exports only the chosen measurement for an individual sensor filter', () => {
     const csv = buildEsp32HistoryCsv([item], 'humidity_pct')
     expect(csv).toContain('"Humidity (%)"')

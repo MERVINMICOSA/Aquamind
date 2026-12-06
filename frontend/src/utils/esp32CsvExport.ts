@@ -1,4 +1,5 @@
 import type { Esp32Telemetry, Esp32RawReadings } from '../types/esp32Telemetry'
+import { isCsvImportEntry } from '../types/esp32Telemetry'
 import type { Esp32HistoryField } from '../services/esp32TelemetryService'
 import { historyTime, philippineDateStamp, philippineIso } from './esp32HistoryTime'
 
@@ -52,7 +53,7 @@ export function buildEsp32HistoryCsv(items: Esp32Telemetry[], chosenField: Esp32
     item.packet.uptime_ms,
     ...fields.flatMap(field => measurement(item, field)),
     philippineIso(historyTime(item)),
-    item.packet.device_id === 'test-esp32-devkit-01' ? 'Imported validation; original UTC label is not verified receipt' : 'Automatic receipt',
+    item.correction_log?.some(isCsvImportEntry) ? 'Restored CSV history' : item.packet.device_id === 'test-esp32-devkit-01' || item.validation_at != null ? 'Imported validation; original UTC label is not verified receipt' : 'Automatic receipt',
     JSON.stringify(item.correction_log ?? []),
   ])
   return [header, ...rows].map(row => row.map(safeCell).join(',')).join('\r\n') + '\r\n'
